@@ -250,6 +250,9 @@ body.pilot-open::after{content:""; position:fixed; inset:0; background:rgba(5,8,
 .nix:hover{background:var(--fill); color:var(--ink)}
 .needft{display:flex; align-items:center; gap:12px; margin-top:10px; font-size:13px}
 .needft a{color:var(--sub)}
+  .lbts{display:flex; flex-wrap:wrap; gap:10px; margin:2px 0 14px}
+  .lbt{flex:1 1 120px; padding:12px 14px; border-radius:12px; border:1px solid var(--line)}
+  .lbt b{display:block; font-size:22px; font-variant-numeric:tabular-nums} .lbt span{font-size:12.5px; opacity:.75}
 </style>
 </head>
 <body>
@@ -341,6 +344,14 @@ const KINDS={
   whats_new:       {t:"Saw what's new",                k:"",   i:"★"},
   error:           {t:"Error",                         k:"bad",i:"!"},
   quiet_error:     {t:"Something failed quietly",      k:"bad",i:"!"},
+  slow:            {t:"A screen was slow",             k:"warn",i:"⏱"},
+  log_search:      {t:"Searched the logbook",          k:"",   i:"⌕"},
+  log_clean:       {t:"Joined names or tails in the logbook", k:"acc", i:"⇥"},
+  family_code:     {t:"Made a family code",            k:"good",i:"⌂"},
+  family_new_code: {t:"Made a new family code",        k:"",   i:"⌂"},
+  family_stop:     {t:"Stopped family sharing",        k:"",   i:"⌂"},
+  family_asks:     {t:"Family and the asked days",     k:"",   i:"⌂"},
+  year_view:       {t:"Opened the year",               k:"",   i:"▦"},
   store_problem:   {t:"Phone storage problem",         k:"bad",i:"!"},
   log_missing:     {t:"Logbook didn't load on the phone", k:"bad",i:"!"},
   log_missing_refused:{t:"A save over a missing logbook was stopped", k:"warn",i:"✋"},
@@ -431,6 +442,9 @@ async function load(){
     S.msgs=await tryRpc("admin_messages_list",{},[]) || [];
     S.auto=await tryRpc("admin_auto_list",{},[]) || [];
     S.gaps=await tryRpc("admin_profile_gaps",{},[]) || [];
+    S.family=await tryRpc("admin_cr_family",{},[]) || [];
+    S.logbooks=await tryRpc("admin_cr_logbooks",{},[]) || [];
+    S.slow=await tryRpc("admin_cr_slow",{p_days:14},[]) || [];
     S.departed=await loadDeparted();
     S.seen=await tryRpc("admin_codes_seen",{p_airline:S.seenAir||"AJX"},[]) || [];
     const [sum,daily,online,events,errors,screens,funnel,pilots,requests]=await Promise.all([
@@ -464,7 +478,7 @@ function draw(){
     ${tabsHtml()}
     ${S.err?`<div class="card" style="margin-bottom:14px;border-color:var(--bad)"><b>Couldn't load:</b> ${esc(S.err)}</div>`:""}
     ${S.missing.size?`<div class="card" style="margin-bottom:14px"><b>Some panels need the database updated.</b>
-      <span class="muted">Run SQL part 38 in Supabase (and part 37 for airline requests), then reload. Missing: ${esc([...S.missing].join(", "))}</span></div>`:""}
+      <span class="muted">Run the newest SQL part in Supabase (part 57 for Logbooks, Family and Slow screens), then reload. Missing: ${esc([...S.missing].join(", "))}</span></div>`:""}
     <div class="grid">
       ${S.tab==="today"?`
       <section class="card c5" aria-labelledby="hKpi"><h2 id="hKpi">Right now</h2><div class="cap">${S.loadedAt?"Updated "+hhmm(S.loadedAt):""}${DEMO?" · made-up data":""}</div>${kpiHtml()}</section>
@@ -508,8 +522,18 @@ function draw(){
       <section class="card c12" aria-labelledby="hLbh"><h2 id="hLbh">Logbook files that wouldn't import</h2>
         <div class="cap">Sent by pilots from the app. Download one, give it to Claude Code to teach the importer that format, then mark it Ready — the pilot sees your reply in their logbook.</div>${lbhelpHtml()}</section>
       `:""}
+      ${S.tab==="logbook"?`
+      <section class="card c12" aria-labelledby="hLb"><h2 id="hLb">Who keeps a logbook</h2>
+        <div class="cap">How much is in each one and whether it is in use. Hours and counts only: nobody's flights can be opened from here.</div>${logbooksHtml()}</section>
+      <section class="card c12" aria-labelledby="hLbm"><h2 id="hLbm">Message them</h2><div class="cap">Goes to everyone with entries in a logbook</div>${logGroupMsgHtml()||`<div class="empty">Nobody yet.</div>`}</section>
+      `:""}
+      ${S.tab==="family"?`
+      <section class="card c12" aria-labelledby="hFam"><h2 id="hFam">Family sharing</h2>
+        <div class="cap">Pilots who made a family code and who joined with it. They see that pilot's roster and year, nothing else. The codes themselves are never shown here.</div>${familyHtml()}</section>
+      `:""}
       ${S.tab==="usage"?`
       <section class="card c7" aria-labelledby="hBugs"><h2 id="hBugs">Bugs pilots hit</h2><div class="cap">Last 14 days, grouped by message</div>${bugsHtml()}</section>
+      <section class="card c12" aria-labelledby="hSlow"><h2 id="hSlow">Slow screens</h2><div class="cap">What took over half a second on somebody's phone, last 14 days. Sent by the app from R193. Click one to see whose.</div>${slowHtml()}</section>
       <section class="card c5" aria-labelledby="hScr"><h2 id="hScr">Screens used</h2><div class="cap">Pilots who opened each screen, last 7 days</div>${screensHtml()}</section>
       `:""}
     </div>
@@ -657,6 +681,55 @@ function bugsHtml(){
         ${who.length?`<p><b>Who.</b> ${who.map(e=>`<a href="#" onclick="event.preventDefault();event.stopPropagation();openPilot('${esc(e.user_id)}')">${esc(e.pilot||"?")}</a>`).join(", ")}</p>`:`<p class="faint">Who: not in the last 300 events.</p>`}
         <p class="faint" style="font-size:11.5px">Where in the code: ${esc((b.sample&&b.sample.src)||"not given")}</p>
       </div></td></tr>`:""}`; }).join("")}</tbody></table></div>`;
+}
+/* LOGBOOKS, FAMILY AND SLOW SCREENS (Alen, 23 Nov 2026: "show me those family
+   accounts in control room. Show me who imported and has logbook running and how
+   many hours"). SQL part 57. */
+const sinceDays=t=>t ? (Date.now()-Date.parse(t))/86400000 : 1e9;
+function lbState(l){
+  if(+l.entries>0 && (sinceDays(l.last_opened)<=14 || +l.saved_30d>0)) return ["In use","good"];
+  if(+l.entries>0) return ["Not opened lately","warn"];
+  if(+l.imports>0) return ["Imported, not backed up","warn"];
+  if(+l.failed>0) return ["Import failed","bad"];
+  return ["Empty",""];
+}
+function logbooksHtml(){
+  const L=S.logbooks||[];
+  if(S.missing.has("admin_cr_logbooks")) return `<div class="empty">Run SQL part 57 first.</div>`;
+  if(!L.length) return `<div class="empty">Nobody has a logbook yet.</div>`;
+  const has=L.filter(l=>+l.entries>0), mins=has.reduce((a,l)=>a+(+l.minutes||0),0), use=L.filter(l=>lbState(l)[0]==="In use").length, imp=L.filter(l=>+l.imports>0).length, bad=L.filter(l=>lbState(l)[0]==="Import failed").length;
+  const tile=(v,t)=>`<div class="lbt"><b>${v}</b><span>${t}</span></div>`;
+  return `<div class="lbts">${tile(num(has.length),"logbooks with entries")}${tile(num(use),"in use, last two weeks")}${tile(num(imp),"imported an old one")}${tile(num(has.reduce((a,l)=>a+(+l.entries||0),0)),"entries")}${tile(hm(mins),"hours in all")}${bad?tile(num(bad),"stuck on an import"):""}</div>
+  <div class="scroll" style="max-height:70vh"><table class="compact"><thead><tr><th>Pilot</th><th class="num">Hours</th><th class="num">Entries</th><th>State</th><th>Imported from</th><th class="num">Flights saved, 30 days</th><th class="num">Opened, 30 days</th><th class="num">Last opened</th><th class="num">Last backup</th></tr></thead><tbody>
+  ${L.map(l=>{ const st=lbState(l); return `<tr class="tap" onclick="openPilot('${esc(l.id)}')">
+    <td><span class="who">${esc(l.pilot)}</span><br><span class="faint">${esc(l.airline)}${l.rank?" · "+esc(RK_SHORT(l.rank)):""} · ${esc(vlabel(l.app_tag))}</span></td>
+    <td class="num"><b>${l.minutes!=null?hm(l.minutes):"–"}</b></td><td class="num">${l.entries!=null?num(l.entries):"–"}</td>
+    <td><span class="tag ${st[1]}">${st[0]}</span>${l.switched_on===true?`<br><span class="faint">switched on by them</span>`:l.switched_on===false?`<br><span class="faint">switched off by them</span>`:""}</td>
+    <td>${+l.imports?`${esc(l.import_format||"a file")}${l.import_added!=null?`<br><span class="faint">${num(l.import_added)} added${l.import_rows!=null?" of "+num(l.import_rows):""} · ${ago(l.last_import)}${+l.imports>1?" · "+num(l.imports)+" imports":""}</span>`:`<br><span class="faint">${ago(l.last_import)}</span>`}`:`<span class="faint">${l.setup_at?"set up, no file":"no file"}</span>`}
+      ${+l.failed?`<br><span class="tag bad" title="${esc(l.fail_reason||"")}">${num(l.failed)} failed</span> <span class="faint">${esc(l.fail_reason||"")}</span>`:""}</td>
+    <td class="num">${+l.saved_30d?num(l.saved_30d):"–"}</td><td class="num">${+l.opened_30d?num(l.opened_30d):"–"}</td>
+    <td class="num muted">${l.last_opened?ago(l.last_opened):"–"}</td><td class="num muted">${l.backed_up?ago(l.backed_up):`<span class="tag warn">none</span>`}</td></tr>`; }).join("")}</tbody></table></div>
+  <div class="faint" style="font-size:12px;margin-top:8px">Hours are each pilot's own total in the app at their last backup. What they did is known from when their app began sending it.</div>`;
+}
+function familyHtml(){
+  const L=S.family||[];
+  if(S.missing.has("admin_cr_family")) return `<div class="empty">Run SQL part 57 first.</div>`;
+  if(!L.length) return `<div class="empty">No pilot has made a family code yet.</div>`;
+  const people=L.reduce((a,f)=>a+(+f.people||0),0), week=L.reduce((a,f)=>a+(+f.looked_7d||0),0), tile=(v,t)=>`<div class="lbt"><b>${v}</b><span>${t}</span></div>`;
+  return `<div class="lbts">${tile(num(L.length),"pilots sharing")}${tile(num(people),"family phones")}${tile(num(week),"looked in the last week")}${tile(num(L.filter(f=>!+f.people).length),"codes nobody used yet")}</div>
+  <div class="scroll" style="max-height:70vh"><table class="compact"><thead><tr><th>Pilot</th><th>Family</th><th class="num">Code made</th><th class="num">Last look</th><th>Asked days</th></tr></thead><tbody>
+  ${L.map(f=>`<tr class="tap" onclick="openPilot('${esc(f.id)}')"><td><span class="who">${esc(f.pilot)}</span><br><span class="faint">${esc(f.airline)}${f.rank?" · "+esc(RK_SHORT(f.rank)):""}</span></td>
+    <td>${(Array.isArray(f.members)?f.members:[]).map(m=>`<div><b>${esc(m.name)}</b> <span class="faint">joined ${ago(m.joined_at)} · ${m.last_seen?"looked "+ago(m.last_seen):"never looked"}</span></div>`).join("")||`<span class="faint">nobody yet</span>`}</td>
+    <td class="num muted">${ago(f.made_at)}</td><td class="num muted">${f.last_look?ago(f.last_look):"–"}</td><td>${f.asks_shown?`<span class="tag good">shown</span>`:`<span class="faint">hidden</span>`}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function slowHtml(){
+  const L=S.slow||[]; const sec=ms=>(Math.max(0,+ms||0)/1000).toFixed(1)+" s";
+  if(S.missing.has("admin_cr_slow")) return `<div class="empty">Run SQL part 57 first.</div>`;
+  if(!L.length) return `<div class="empty">Nothing slow in 14 days.</div>`;
+  return `<div class="scroll" style="max-height:420px"><table><thead><tr><th>What</th><th class="num">Times</th><th class="num">Pilots</th><th class="num">Usually</th><th class="num">Worst</th><th>Versions</th><th class="num">Last</th></tr></thead><tbody>
+  ${L.map((b,i)=>{ const open=S.slowOpen===i, who=Array.isArray(b.who)?b.who:[]; return `<tr class="bugrow" style="cursor:pointer" aria-expanded="${open}" onclick="S.slowOpen=(S.slowOpen===${i}?null:${i});draw()"><td><b>${esc(b.what)}</b></td><td class="num">${num(b.times)}</td><td class="num">${num(b.pilots)}</td><td class="num">${sec(b.typical_ms)}</td><td class="num">${sec(b.worst_ms)}</td>
+    <td>${String(b.versions||"").split(", ").filter(Boolean).map(v=>`<span class="tag">${esc(vlabel(v))}</span>`).join(" ")}</td><td class="num muted">${ago(b.last_at)}</td></tr>
+    ${open?`<tr><td colspan="7"><div class="bugdet">${who.map(w=>`<p><a href="#" onclick="event.preventDefault();event.stopPropagation();openPilot('${esc(w.id)}')">${esc(w.pilot)}</a> <span class="faint">worst ${sec(w.worst)}, ${num(w.times)} time${+w.times===1?"":"s"}${w.roster?" · "+esc(w.roster)+" duties":""}${w.log&&+w.log?" · "+esc(w.log)+" logbook entries":""} on the phone</span></p>`).join("")||`<p class="faint">Not known.</p>`}</div></td></tr>`:""}`; }).join("")}</tbody></table></div>`;
 }
 function funnelHtml(){
   const rows=S.funnel||[]; if(!rows.length) return `<div class="empty">No data yet.</div>`;
@@ -1599,13 +1672,14 @@ document.addEventListener("keydown", e=>{ if(e.key!=="Escape") return;
 /* ---------- six pages instead of one long one ----------
    Everything was on one screen and it read as noise. Each page is one job;
    the number on a tab is what is waiting for you there. */
-const TABS=[["today","Today"],["pilots","Pilots"],["rosters","Rosters & codes"],["messages","Messages"],["requests","Requests"],["usage","Bugs & usage"]];
+const TABS=[["today","Today"],["pilots","Pilots"],["rosters","Rosters & codes"],["messages","Messages"],["requests","Requests"],["logbook","Logbooks"],["family","Family"],["usage","Bugs & usage"]];
 function tabCount(k){
   try{
     if(k==="today") return needList().length;
     if(k==="pilots") return gapTodo().length;
     if(k==="rosters") return (S.codes||[]).length + (S.sugg||[]).length + (S.hotels||[]).filter(h=>h.status==="pending").length;
     if(k==="requests") return (S.requests||[]).filter(r=>r.status==="new").length + (S.lbhelp||[]).filter(h=>h.status==="new").length;
+    if(k==="logbook") return (S.logbooks||[]).filter(l=>lbState(l)[0]==="Import failed").length;
     if(k==="usage") return (S.errors||[]).filter(b=>+b.pilots>=2).length;
   }catch(e){}
   return 0;
@@ -1696,6 +1770,10 @@ function demoData(){
   S.pilots=names.map((n,i)=>({id:"p"+i, pilot:n[0], staff:String(20000+i*137), airline:n[1], rank:n[2],
     joined:new Date(now-(5+i*9)*day).toISOString(), last_seen:new Date(now-(i<5?i*2*min:i*7*3600000)).toISOString(),
     app_tag:i<7?"R167":"R166", months:i===8||i===11?0:1+(i%4), log_entries:i===0?912:(i===3?140:(i===5?36:null)), errors_7d:i===3?2:(i===8?1:0)}));
+  S.logbooks=[0,3,5].map(i=>{ const p=S.pilots[i]; return {id:p.id,pilot:p.pilot,airline:p.airline,rank:p.rank,app_tag:"R193",last_seen:p.last_seen,entries:p.log_entries,minutes:p.log_entries*415,backed_up:new Date(now-i*day-3600000).toISOString(),imports:i===3?2:1,last_import:new Date(now-30*day).toISOString(),import_format:["CrewLounge","","","mccPILOTLOG","","A spreadsheet"][i],import_rows:p.log_entries+4,import_added:p.log_entries,failed:0,last_failed:null,fail_reason:null,saved_30d:i===5?0:9,opened_30d:i===5?0:22,last_opened:new Date(now-(i===5?40:1)*day).toISOString(),setup_at:null,switched_on:i===3?true:null}; })
+    .concat([{id:"p9",pilot:"Tom Brown",airline:"AJX",rank:"Second Officer",app_tag:"R193",entries:null,minutes:null,backed_up:null,imports:0,failed:2,last_failed:new Date(now-day).toISOString(),fail_reason:"no date column",saved_30d:0,opened_30d:3,last_opened:new Date(now-day).toISOString(),setup_at:null,switched_on:true}]);
+  S.family=[{id:"p1",pilot:"Kenji Sato",airline:"AJX",rank:"Captain",made_at:new Date(now-20*day).toISOString(),asks_shown:true,people:2,looked_7d:1,last_look:new Date(now-3*3600000).toISOString(),members:[{name:"Mum",joined_at:new Date(now-19*day).toISOString(),last_seen:new Date(now-3*3600000).toISOString()},{name:"Hana",joined_at:new Date(now-12*day).toISOString(),last_seen:null}]},{id:"p5",pilot:"Priya Nair",airline:"AJX",rank:"First Officer",made_at:new Date(now-2*day).toISOString(),asks_shown:false,people:0,looked_7d:0,last_look:null,members:[]}];
+  S.slow=[{what:"Logbook: route map",times:6,pilots:2,typical_ms:830,worst_ms:2100,versions:"R193",last_at:new Date(now-5*3600000).toISOString(),who:[{id:"p0",pilot:"Sam Taylor",worst:2100,times:4,roster:"420",log:"912"},{id:"p3",pilot:"Marta Ruiz",worst:700,times:2,roster:"95",log:"140"}]}];
   // a pilot from an airline we haven't built, who joined yesterday and answered the question
   Object.assign(S.pilots[12],{joined:new Date(now-20*3600000).toISOString(), last_seen:new Date(now-19*3600000).toISOString(), app_tag:"R178", months:0, log_entries:null, errors_7d:0});
   const views=["month","month","month","crew","list","log","swap","proof","settings","import","pilot","compare"];
