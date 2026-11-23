@@ -22,13 +22,13 @@
 </style></head><body><div class="wrap">
 
 <h1>RosterView — Privacy Policy</h1>
-<p class="sub">Last updated: 4 November 2026</p>
+<p class="sub">Last updated: 24 November 2026</p>
 
 <div class="box"><b>The short version.</b> Your roster is stored on your phone. Your airline
 password is never seen by RosterView. RosterView needs an account, because its point is
 comparing days off with your crew — but which other pilots can see your roster is your
-choice: Open for any RosterView pilot, or Private for only the pilots you accept. Your logbook, if you use it, is visible to
-you alone.</div>
+choice: Open for any RosterView pilot, or Private for only the pilots you accept. Your logbook, if you use it, is never
+visible to other pilots: only to you and the developer.</div>
 
 <h2>Your airline login</h2>
 <p>RosterView has no airline built into it. You tell it the web address of the page where
@@ -79,13 +79,16 @@ and their name. They do not need an account.</p>
 <ul>
  <li><b>What they see:</b> your roster from two months back onwards, as you see it: dates,
      flights, destinations, times, the crew names your roster lists, and the crew hotel.
-     They cannot change anything, and they never see your logbook, Rest, or other pilots.</li>
+     They can open your year, filled in from that roster. They cannot change anything, and they never see your logbook, Rest, or other pilots.</li>
+ <li><b>The days you asked for</b> in the year (days off, VAC, BDC) are shown to family only if you turn that on in
+     Profile &amp; settings → Family. It is off until you do.</li>
  <li><b>What we keep:</b> the code, the name each person typed, when they joined and last looked,
      and a scrambled copy of the key their phone uses. Your own crew hotels are copied to the
      server so family can see them. Family phones keep a copy of your roster so it opens without
      a signal.</li>
  <li><b>Who can see it:</b> you see everyone who joined. Remove one person and their phone
      stops showing your roster the next time it opens. A new code stops new people joining.
+     The developer can see who shares with family, the names those people typed, and when they joined and last looked.
      <b>Stop sharing</b> removes everyone and the code.</li>
  <li>If your roster was set to "Private — no other pilots", it is uploaded for family only after
      you agree. Other pilots still cannot read it.</li>
@@ -103,7 +106,8 @@ storage are provided by Supabase, acting as our processor.</p>
  <tr><td>Your roster</td><td>To let colleagues compare days off and find swaps</td><td>Per your visibility setting above</td></tr>
  <tr><td>Your roster pages, as imported: the newest one for each month, with its picture for your newest three months</td><td>To restore your "Original" pages and to fix import problems</td><td>Only you, and the developer when fixing the app. Never other pilots.</td></tr>
  <tr><td>Roster samples you send so we can add your airline: its roster web address, the files you choose (screenshots, a PDF or an export) and your note</td><td>To build support for your airline</td><td>Only you, and the developer. Never other pilots.</td></tr>
- <tr><td>A backup of your logbook, if you use it while signed in: the latest copy and up to ten dated copies (one for each of the last seven days you changed it, and one a month for three months)</td><td>So you can get your logbook back on a new phone or after a mistake, and choose which copy</td><td>Only you. Never other pilots.</td></tr>
+ <tr><td>A backup of your logbook, if you use it while signed in: the latest copy and up to ten dated copies (one for each of the last seven days you changed it, and one a month for three months)</td><td>So you can get your logbook back on a new phone or after a mistake, and choose which copy</td><td>You, and the developer. Never other pilots.</td></tr>
+ <tr><td>The days you ask for in the year: days off, VAC and BDC</td><td>So they are on your next phone too</td><td>You, family if you turn it on, and the developer when fixing the app. Never other pilots.</td></tr>
  <tr><td>The flights on your roster, without your name: date, flight number, route and times</td><td>A shared list of the flights your airline operates, so the Flights screen keeps a flight after the pilot who flew it goes Private</td><td>Pilots at your airline. It never says who flew a flight.</td></tr>
  <tr><td>Records of how the app is used: which screen is open, when the app was last open, and what happened (for example "imported a roster: 31 duties", "logbook file could not be read: no date column", or an error message), with the app version</td><td>To see what works and what does not, to find bugs, and to help when you are stuck</td><td>Only the developer. Never other pilots.</td></tr>
  <tr><td>An account identifier</td><td>To link the above to your account</td><td>Not shown to anyone</td></tr>
@@ -116,7 +120,8 @@ shared with anyone else.</p>
 your account a few seconds after each change, so that losing or replacing your phone does not
 cost you your logbook. It holds what you put in it: flights, aircraft, times, the names of
 the crew you flew with, and any signatures collected in the app. Other pilots can never
-see it, and it is not shared with anyone. You can also save a copy to a file yourself
+see it, and it is not shared with anyone. The developer's own page shows how many entries and hours your copy holds
+and where an old logbook was imported from, not the flights in it. You can also save a copy to a file yourself
 (Logbook → settings → Save a copy). Logbook → settings → <b>Backups</b> lists every copy and lets
 you put one back; the copy on your phone is kept first.</p>
 <p>On iPhone, when you are on Wi-Fi, a copy is also written to <b>your own iCloud Drive</b>, in a
@@ -169,8 +174,9 @@ data or your passcode.</p>
 <h2>How the app is used</h2>
 <p>While you are signed in, the app sends us short records of what happens in it: the screen you
 are on (about once a minute while the app is open), that you imported a roster and how many
-duties it had, that a logbook file was brought in or could not be read, and any error the app
-hits, with the app version. These records never contain your roster, your flights, your
+duties it had, that a logbook file was brought in or could not be read, any error the app
+hits, and any screen that was slow (which one, how long it took, and how many duties and logbook entries the phone holds),
+with the app version. These records never contain your roster, your flights, your
 logbook entries or anything you typed. They are kept in our own database (Supabase), are seen
 only by the developer, are used only to improve RosterView and to help you when something goes
 wrong, and are deleted after four months (which screen was open, after one month). They go to no one else.</p>
@@ -190,7 +196,7 @@ wrong, and are deleted after four months (which screen was open, after one month
  <li><b>Account and everything in it:</b> in the app, tap your photo → Profile &amp; settings →
      <b>Delete my account</b>. This permanently removes your account, any rosters you shared,
      the roster pages held for you, your logbook backup, any roster samples you sent us, the
-     records of how you used the app, any Rest scores you chose to compare, your family code and everyone who joined it, and your connections with other pilots. The shared flight
+     records of how you used the app, any Rest scores you chose to compare, your family code and everyone who joined it, the days you asked for in the year, and your connections with other pilots. The shared flight
      list keeps the flights themselves (date, number, route, times), which never had your name on them.</li>
  <li><b>Everything on the phone:</b> delete the app.</li>
  <li><b>Logbook copies in your iCloud Drive:</b> delete the RosterView folder in the Files app.</li>
