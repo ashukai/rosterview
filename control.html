@@ -449,7 +449,7 @@ async function load(){
     S.seen=await tryRpc("admin_codes_seen",{p_airline:S.seenAir||"AJX"},[]) || [];
     const [sum,daily,online,events,errors,screens,funnel,pilots,requests]=await Promise.all([
       tryRpc("admin_cr_summary",{},[]), tryRpc("admin_cr_daily",{p_days:60},[]), tryRpc("admin_cr_online",{p_minutes:15},[]),
-      tryRpc("admin_cr_events",{p_limit:300},[]), tryRpc("admin_cr_errors",{p_days:14},[]), tryRpc("admin_cr_screens",{p_days:7},[]),
+      eventsNow(), tryRpc("admin_cr_errors",{p_days:14},[]), tryRpc("admin_cr_screens",{p_days:7},[]),
       tryRpc("admin_cr_funnel",{},[]), tryRpc("admin_cr_pilots",{},[]), tryRpc("admin_airline_requests",{},[])]);
     Object.assign(S,{sum:(sum||[])[0]||null, daily, online, events, errors, screens, funnel, pilots, requests, err:"", loadedAt:Date.now()});
   }catch(e){
@@ -457,6 +457,12 @@ async function load(){
     S.err=e.message;
   }
   draw();
+}
+/* What pilots did, not every screen they opened (SQL part 58). "Opened Import" is
+   the one opening worth knowing: it says where a stuck pilot stopped. */
+async function eventsNow(){
+  const [a,b]=await Promise.all([tryRpc("admin_cr_events",{p_limit:300},[]), tryRpc("admin_cr_events",{p_limit:150,p_kind:"view",p_view:"import"},[])]);
+  const ids=new Set((a||[]).map(e=>e.id)); return (a||[]).concat((b||[]).filter(e=>!ids.has(e.id)));
 }
 /* Every 20 seconds for who is online and what just happened; the rest with it. */
 function startLive(){ clearInterval(S.timer); S.timer=setInterval(()=>{
@@ -489,7 +495,7 @@ function draw(){
           `<button role="tab" aria-selected="${S.chart===k}" class="${S.chart===k?"on":""}" onclick="S.chart='${k}';draw()">${l}</button>`).join("")}</div>
         <div class="chart" id="trend">${trendSvg()}</div></section>
       <section class="card c5" aria-labelledby="hFun"><h2 id="hFun">How far pilots get</h2><div class="cap">Every pilot, from signing up onwards</div>${funnelHtml()}</section>
-      <section class="card c12" aria-labelledby="hFeed"><h2 id="hFeed">Activity</h2><div class="cap">What happened, newest first</div>${feedHtml()}</section>
+      <section class="card c12" aria-labelledby="hFeed"><h2 id="hFeed">Activity</h2><div class="cap">What pilots did, newest first. Screens opened are not listed</div>${feedHtml()}</section>
       `:""}
       ${S.tab==="pilots"?`
       <section class="card c12" aria-labelledby="hPil"><h2 id="hPil">All pilots</h2><div class="cap">Click a column to sort, a pilot for everything about them, an import to see it beside the original. A green dot is in the app now.</div>${pilotsHtml()}</section>
@@ -534,7 +540,7 @@ function draw(){
       ${S.tab==="usage"?`
       <section class="card c7" aria-labelledby="hBugs"><h2 id="hBugs">Bugs pilots hit</h2><div class="cap">Last 14 days, grouped by message</div>${bugsHtml()}</section>
       <section class="card c12" aria-labelledby="hSlow"><h2 id="hSlow">Slow screens</h2><div class="cap">What took over half a second on somebody's phone, last 14 days. Sent by the app from R193. Click one to see whose.</div>${slowHtml()}</section>
-      <section class="card c5" aria-labelledby="hScr"><h2 id="hScr">Screens used</h2><div class="cap">Pilots who opened each screen, last 7 days</div>${screensHtml()}</section>
+      <section class="card c5" aria-labelledby="hScr"><h2 id="hScr">Screens used</h2><div class="cap">How many pilots used each screen, last 7 days. You are not counted</div>${screensHtml()}</section>
       `:""}
     </div>
   </div>
@@ -562,8 +568,8 @@ function kpiHtml(){
   const k=(v,l,cls,dot)=>`<div class="kpi ${cls||""}"><b>${v==null?"–":num(v)}</b><span>${dot?`<i class="dot ${dot}"></i>`:""}${l}</span></div>`;
   return `<div class="kpis">
     ${k(s.online_now,"online now","", "")}
-    ${k(s.active_today,"active today")}
-    ${k(s.active_7d,"active in 7 days")}
+    ${k(s.active_today,"people today")}
+    ${k(s.active_7d,"people in 7 days")}
     ${k(s.pilots,"pilots signed up")}
     <button class="kpi tapk" onclick="S.pNew=true;S.pAir='';S.pSort='joined';S.pDir=-1;draw();setTimeout(()=>{const h=document.getElementById('hPil');h&&h.scrollIntoView({behavior:'smooth',block:'start'});},30)"
       title="Show who"><b>${s.signups_7d==null?"–":num(s.signups_7d)}</b><span>new in 7 days · show who ›</span></button>
@@ -671,7 +677,7 @@ function bugsHtml(){
       const who=[...new Map((S.events||[]).filter(e=>e.kind==="error" && e.data && e.data.msg===b.msg).map(e=>[e.user_id,e])).values()];
       return `<tr class="bugrow" onclick="S.bugOpen=(S.bugOpen===${i}?null:${i});draw()" style="cursor:pointer" aria-expanded="${open}">
       <td class="bug"><b>${esc(b.msg)}</b><br><span class="faint" style="font-size:11.5px">on ${esc(String(b.views||"").split(", ").map(v=>SCREEN_NAME[v]||v).join(", "))} · ${open?"hide":"tap for details"} ›</span></td>
-      <td class="num">${num(b.times)}</td><td class="num">${num(b.pilots)}</td>
+      <td class="num">${num(b.times)}</td><td class="num">${+b.pilots?num(b.pilots):`<span class="faint">only you</span>`}</td>
       <td>${String(b.versions||"").split(", ").map(v=>`<span class="tag">${esc(vlabel(v))}</span>`).join(" ")}</td>
       <td class="num muted">${ago(b.last_at)}</td></tr>
       ${open?`<tr><td colspan="5"><div class="bugdet">
@@ -700,7 +706,7 @@ function logbooksHtml(){
   const has=L.filter(l=>+l.entries>0), mins=has.reduce((a,l)=>a+(+l.minutes||0),0), use=L.filter(l=>lbState(l)[0]==="In use").length, imp=L.filter(l=>+l.imports>0).length, bad=L.filter(l=>lbState(l)[0]==="Import failed").length;
   const tile=(v,t)=>`<div class="lbt"><b>${v}</b><span>${t}</span></div>`;
   return `<div class="lbts">${tile(num(has.length),"logbooks with entries")}${tile(num(use),"in use, last two weeks")}${tile(num(imp),"imported an old one")}${tile(num(has.reduce((a,l)=>a+(+l.entries||0),0)),"entries")}${tile(hm(mins),"hours in all")}${bad?tile(num(bad),"stuck on an import"):""}</div>
-  <div class="scroll" style="max-height:70vh"><table class="compact"><thead><tr><th>Pilot</th><th class="num">Hours</th><th class="num">Entries</th><th>State</th><th>Imported from</th><th class="num">Flights saved, 30 days</th><th class="num">Opened, 30 days</th><th class="num">Last opened</th><th class="num">Last backup</th></tr></thead><tbody>
+  <div class="scroll" style="max-height:70vh"><table class="compact"><thead><tr><th>Pilot</th><th class="num">Hours</th><th class="num">Entries</th><th>State</th><th>Imported from</th><th class="num">Flights saved, 30 days</th><th class="num">Days used, 30 days</th><th class="num">Last opened</th><th class="num">Last backup</th></tr></thead><tbody>
   ${L.map(l=>{ const st=lbState(l); return `<tr class="tap" onclick="openPilot('${esc(l.id)}')">
     <td><span class="who">${esc(l.pilot)}</span><br><span class="faint">${esc(l.airline)}${l.rank?" · "+esc(RK_SHORT(l.rank)):""} · ${esc(vlabel(l.app_tag))}</span></td>
     <td class="num"><b>${l.minutes!=null?hm(l.minutes):"–"}</b></td><td class="num">${l.entries!=null?num(l.entries):"–"}</td>
@@ -741,17 +747,17 @@ function funnelHtml(){
 function screensHtml(){
   const rows=(S.screens||[]).slice().sort((a,b)=>(+b.pilots)-(+a.pilots)); if(!rows.length) return `<div class="empty">No screens opened in 7 days.</div>`;
   const top=Math.max(1,...rows.map(r=>+r.pilots||0));
-  return `<div class="hbars">${rows.map(r=>`<div class="hb" title="${esc(SCREEN_NAME[r.view]||r.view)}: ${num(r.pilots)} pilots, opened ${num(r.opens)} times">
+  return `<div class="hbars">${rows.map(r=>`<div class="hb" title="${esc(SCREEN_NAME[r.view]||r.view)}: ${num(r.pilots)} pilot${+r.pilots===1?"":"s"}">
     <span class="l">${esc(SCREEN_NAME[r.view]||r.view)}</span><span class="t"><i style="width:${(100*(+r.pilots||0)/top).toFixed(1)}%"></i></span>
     <span class="v">${num(r.pilots)}</span></div>`).join("")}</div>`;
 }
 function feedHtml(){
-  let rows=(S.events||[]).filter(e=>e.kind!=="view" || S.kind==="view");
-  if(S.view) rows=rows.filter(e=>e.view===S.view || (e.kind==="view" && e.view===S.view));
+  let rows=(S.events||[]).filter(e=>e.kind!=="view");
+  if(S.view) rows=rows.filter(e=>e.view===S.view);
   if(S.kind) rows=rows.filter(e=>e.kind===S.kind);
-  const kinds=[...new Set((S.events||[]).map(e=>e.kind))].sort();
+  const kinds=[...new Set((S.events||[]).map(e=>e.kind).filter(k=>k!=="view"))].sort();
   return `<div class="filters">
-      <select aria-label="What" onchange="S.kind=this.value;draw()"><option value="">Everything but screen opens</option>${kinds.map(k=>`<option value="${esc(k)}"${S.kind===k?" selected":""}>${esc(kindOf(k).t)}</option>`).join("")}</select>
+      <select aria-label="What" onchange="S.kind=this.value;draw()"><option value="">Everything</option>${kinds.map(k=>`<option value="${esc(k)}"${S.kind===k?" selected":""}>${esc(kindOf(k).t)}</option>`).join("")}</select>
       ${S.view?`<button class="btn" onclick="S.view='';draw()">${esc(SCREEN_NAME[S.view]||S.view)} ✕</button>`:""}
     </div>
     ${rows.length?`<div class="feed scroll">${rows.slice(0,200).map(evHtml).join("")}</div>`:`<div class="empty">Nothing here yet.</div>`}`;
@@ -1654,7 +1660,7 @@ function drawSide(){
           <span class="muted" style="flex:1">${(P.flags||{}).logbook?"On — they have the Logbook tab, even before everybody does":"Off — they get it when the Logbook is on for every pilot"}</span>
           <button class="btn sm${(P.flags||{}).logbook?"":" primary"}" onclick="setPilotLogbook('${esc(P.id)}', ${!(P.flags||{}).logbook})">${(P.flags||{}).logbook?"Turn off":"Turn on"}</button></div>
         <h2>Their timeline</h2>
-        ${(P.events||[]).length?`<div class="feed scroll" style="max-height:420px">${P.events.map(evHtml).join("")}</div>`:`<div class="empty">Nothing recorded yet. Records start with the version that sends them.</div>`}
+        ${(P.events||[]).some(e=>e.kind!=="view")?`<div class="feed scroll" style="max-height:420px">${P.events.filter(e=>e.kind!=="view").map(evHtml).join("")}</div>`:`<div class="empty">Nothing recorded yet. Records start with the version that sends them.</div>`}
         ${deleteHtml(P)}
       </div></div>`);
   drawOverlay();
