@@ -571,7 +571,7 @@ function kpiHtml(){
     ${k(s.active_today,"people today")}
     ${k(s.active_7d,"people in 7 days")}
     ${k(s.pilots,"pilots signed up")}
-    <button class="kpi tapk" onclick="S.pNew=true;S.pAir='';S.pSort='joined';S.pDir=-1;draw();setTimeout(()=>{const h=document.getElementById('hPil');h&&h.scrollIntoView({behavior:'smooth',block:'start'});},30)"
+    <button class="kpi tapk" onclick="showNewPilots()"
       title="Show who"><b>${s.signups_7d==null?"–":num(s.signups_7d)}</b><span>new in 7 days · show who ›</span></button>
     ${k(s.never_imported,"never imported a roster", (+s.never_imported? "":""), (+s.never_imported?"warn":""))}
     <button class="kpi tapk ${+s.errors_24h?"bad":""}" onclick="openBugs()" title="See what went wrong"><b>${s.errors_24h==null?"–":num(s.errors_24h)}</b><span>${+s.errors_24h?`<i class="dot bad"></i>`:""}errors in 24 h · ${num(s.error_pilots_24h)} pilot${+s.error_pilots_24h===1?"":"s"} · see ›</span></button>
@@ -816,6 +816,10 @@ const isNewPilot=p=>Date.now()-(Date.parse(p.joined)||0) < 7*86400000;
    opens All pilots filtered to them; a message box above the list writes to
    every one of them, one message each, the same as writing to one pilot. */
 function hasLogbook(p){ return +p.log_entries>0; }
+/* "new in 7 days · show who" sits on Today, the list on Pilots: it has to change tab
+   (5 Dec 2026: it only set the filter and stayed on Today, so nothing appeared). */
+function showNewPilots(){ S.pNew=true; S.pLog=false; S.pAir=""; S.q=""; S.pSort="joined"; S.pDir=-1; setTab("pilots");
+  setTimeout(()=>{ const h=document.getElementById("hPil"); h&&h.scrollIntoView({behavior:"smooth",block:"start"}); },40); }
 function showLogbookPilots(){ S.pLog=true; S.pNew=false; S.pAir=""; S.q=""; S.pSort="log"; S.pDir=-1; setTab("pilots");
   setTimeout(()=>{ const h=document.getElementById("hPil"); h&&h.scrollIntoView({behavior:"smooth",block:"start"}); },40); }
 function logGroupMsgHtml(){
