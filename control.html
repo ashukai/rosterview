@@ -258,6 +258,8 @@ body.pilot-open::after{content:""; position:fixed; inset:0; background:rgba(5,8,
 <body>
 <div class="tip" id="tip" role="tooltip"></div>
 <div id="root"></div>
+<!-- The walk lives outside #root: the live redraw every 20 s would reload it and lose your place. -->
+<div id="walkHost" hidden></div>
 <!-- Outside #root on purpose: the page redraws itself every 20 seconds, and a
      pilot open on the right used to be rebuilt with it — back to the top, and
      their airline's page reloaded mid-read. -->
@@ -423,7 +425,7 @@ async function tryRpc(fn, args, fallback){
 }
 
 /* ---------- state ---------- */
-const S={tab:(()=>{ try{ const t=localStorage.getItem("cr_tab"); return ["today","pilots","rosters","messages","requests","usage"].indexOf(t)>=0?t:"today"; }catch(e){ return "today"; } })(),
+const S={tab:(()=>{ try{ const t=localStorage.getItem("cr_tab"); return ["today","pilots","rosters","messages","requests","usage","walk"].indexOf(t)>=0?t:"today"; }catch(e){ return "today"; } })(),
          msgs:[], msgTo:"all", msgForm:{}, del:{}, departed:[], depState:"", auto:[], autoForm:{}, gaps:[], gapForm:{},
          seenAir:"AJX", seen:[], seenAll:false, nm:{}, hotels:[], htForm:{},
          pNew:false, sugg:[], sgEdit:{}, anyCode:{}, pAir:"", pSort:"joined", pDir:-1, lbhelp:[], named:[], imports:[], airlines:[], codeForm:null, imp:null, req:null, reqFiles:{},
@@ -474,7 +476,7 @@ function startLive(){ clearInterval(S.timer); S.timer=setInterval(()=>{
    ========================================================================= */
 function draw(){
   tidyNames();
-  const root=$("#root");
+  const root=$("#root"); { const wh=$("#walkHost"); if(wh) wh.hidden=true; }      // shown again at the end, on its tab
   if(!DEMO && !sess()){ root.innerHTML=gateHtml(); wireGate(); S.pilot=null; S.imp=null; drawSide(); return; }
   if(S.sum===null && !S.err && !DEMO && !S.loadedAt){ root.innerHTML=`<div class="wrap"><div class="empty">Loading…</div></div>`; return; }
   const scrollKey=(x,i)=>((x.closest("section")||{}).getAttribute?.("aria-labelledby")||"")+":"+i;
@@ -548,6 +550,21 @@ function draw(){
   [...document.querySelectorAll("#root .scroll")].forEach((x,i)=>{ const v=keepScroll[scrollKey(x,i)]; if(v) x.scrollTop=v; });
   drawSide();
   wireChart();
+  drawWalk();
+}
+/* ---------- walk the app (6 Dec 2026) ----------
+   Alen: "simulate from startup to actually using without inputing any email but
+   just pressing as if i did ... so I can be checking by myself if i like it".
+   Pictures of every screen of the real app file, made by a script that presses
+   each button (drafts/walk/make-walk.mjs), played in walk/index.html. Made-up
+   pilot; no data from the server. */
+function drawWalk(){
+  const h=$("#walkHost"); if(!h) return;
+  const on=S.tab==="walk" && (DEMO || !!sess());
+  h.hidden=!on; if(!on) return;
+  if(!h.firstChild) h.innerHTML=`<div class="wrap" style="padding-top:0"><section class="card c12" aria-labelledby="hWalk">
+    <h2 id="hWalk">Walk the app</h2><div class="cap">A new pilot from the first launch to using it, every screen of the current app file. Sheets the app opened by itself are marked. <a href="walk/index.html" target="_blank" rel="noopener">Open on its own page</a> (also works on your phone).</div>
+    <iframe src="walk/index.html" title="Walk the app" style="width:100%;height:min(92vh,900px);border:0;border-radius:12px;margin-top:10px;background:transparent"></iframe></section></div>`;
 }
 function headerHtml(){
   const me=(sess()||{}).user||{};
@@ -1682,7 +1699,7 @@ document.addEventListener("keydown", e=>{ if(e.key!=="Escape") return;
 /* ---------- six pages instead of one long one ----------
    Everything was on one screen and it read as noise. Each page is one job;
    the number on a tab is what is waiting for you there. */
-const TABS=[["today","Today"],["pilots","Pilots"],["rosters","Rosters & codes"],["messages","Messages"],["requests","Requests"],["logbook","Logbooks"],["family","Family"],["usage","Bugs & usage"]];
+const TABS=[["today","Today"],["pilots","Pilots"],["rosters","Rosters & codes"],["messages","Messages"],["requests","Requests"],["logbook","Logbooks"],["family","Family"],["usage","Bugs & usage"],["walk","Walk the app"]];
 function tabCount(k){
   try{
     if(k==="today") return needList().length;
