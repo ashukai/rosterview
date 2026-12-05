@@ -1,0 +1,350 @@
+{
+ "made": "2026-12-05T17:44:24.761Z",
+ "app": "50b5f5ec4fd8",
+ "tag": "R206",
+ "w": 393,
+ "h": 852,
+ "frames": [
+  {
+   "img": "frames/01.jpg",
+   "chapter": "Welcome",
+   "title": "First launch: welcome 1 of 3",
+   "note": "",
+   "press": "Continue",
+   "tap": {
+    "x": 24,
+    "y": 726,
+    "w": 345,
+    "h": 58
+   }
+  },
+  {
+   "img": "frames/02.jpg",
+   "chapter": "Welcome",
+   "title": "Welcome 2 of 3",
+   "note": "",
+   "press": "Continue",
+   "tap": {
+    "x": 24,
+    "y": 726,
+    "w": 345,
+    "h": 58
+   }
+  },
+  {
+   "img": "frames/03.jpg",
+   "chapter": "Welcome",
+   "title": "Welcome 3 of 3",
+   "note": "",
+   "press": "Create my account",
+   "tap": {
+    "x": 24,
+    "y": 658,
+    "w": 345,
+    "h": 58
+   }
+  },
+  {
+   "img": "frames/04.jpg",
+   "chapter": "Sign up",
+   "title": "Create your account",
+   "note": "Email and password typed in for you (made up).",
+   "press": "Continue",
+   "tap": {
+    "x": 31,
+    "y": 500,
+    "w": 331,
+    "h": 52
+   }
+  },
+  {
+   "img": "frames/05.jpg",
+   "chapter": "Sign up",
+   "title": "About you",
+   "note": "Name, staff number, seat and airline filled in for you.",
+   "press": "Create account",
+   "tap": {
+    "x": 31,
+    "y": 657,
+    "w": 331,
+    "h": 52
+   }
+  },
+  {
+   "img": "frames/06.jpg",
+   "chapter": "First roster",
+   "title": "Signed in: the empty screen",
+   "note": "What every new pilot sees first: three steps to the first roster.",
+   "press": "Open my roster page",
+   "tap": {
+    "x": 69,
+    "y": 420,
+    "w": 181,
+    "h": 40
+   }
+  },
+  {
+   "img": "frames/07.jpg",
+   "chapter": "First roster",
+   "title": "Your airline’s own roster page",
+   "note": "Stand-in: in the app this is the airline’s page (needs the airline sign-in, so it isn’t shown). The bar at the bottom is RosterView’s.",
+   "press": "Import this roster",
+   "tap": {
+    "x": 16,
+    "y": 770,
+    "w": 361,
+    "h": 48
+   }
+  },
+  {
+   "img": "frames/08.jpg",
+   "chapter": "First roster",
+   "title": "The month is in",
+   "note": "",
+   "press": "Tap anywhere",
+   "tap": {
+    "x": 12,
+    "y": 12,
+    "w": 369,
+    "h": 224
+   }
+  },
+  {
+   "img": "frames/09.jpg",
+   "chapter": "Using it",
+   "title": "Month",
+   "note": "Your month in colour. Today has the blue circle.",
+   "press": "Today’s box",
+   "tap": {
+    "x": 325,
+    "y": 397,
+    "w": 52,
+    "h": 62
+   }
+  },
+  {
+   "img": "frames/10.jpg",
+   "chapter": "Using it",
+   "title": "Today’s day card",
+   "note": "A tap on a day opens its card under the month.",
+   "press": "List",
+   "tap": null
+  },
+  {
+   "img": "frames/11.jpg",
+   "chapter": "Using it",
+   "title": "List",
+   "note": "Opens on today’s card: where you are and what’s next.",
+   "press": "Today’s card",
+   "tap": {
+    "x": 12,
+    "y": 190,
+    "w": 369,
+    "h": 149
+   }
+  },
+  {
+   "img": "frames/12.jpg",
+   "chapter": "Using it",
+   "title": "The trip from the List",
+   "note": "Opens at the start of the trip (fixed 6 Dec: it used to open on the way home).",
+   "press": "Rest",
+   "tap": null
+  },
+  {
+   "img": "frames/13.jpg",
+   "chapter": "Using it",
+   "title": "Pops up: Meet Rest",
+   "note": "The app opened this on its own after “Rest”.",
+   "press": "Get started",
+   "tap": {
+    "x": 16,
+    "y": 780,
+    "w": 361,
+    "h": 52
+   },
+   "auto": true
+  },
+  {
+   "img": "frames/14.jpg",
+   "chapter": "Using it",
+   "title": "Rest",
+   "note": "",
+   "press": "Crew",
+   "tap": {
+    "x": 234,
+    "y": 81,
+    "w": 71,
+    "h": 44
+   }
+  },
+  {
+   "img": "frames/15.jpg",
+   "chapter": "Using it",
+   "title": "Pops up: Plan a dinner",
+   "note": "The app opened this on its own after “Crew”.",
+   "press": "Later",
+   "tap": {
+    "x": 16,
+    "y": 780,
+    "w": 361,
+    "h": 52
+   },
+   "auto": true
+  },
+  {
+   "img": "frames/16.jpg",
+   "chapter": "Using it",
+   "title": "Crew",
+   "note": "",
+   "press": "Swap",
+   "tap": {
+    "x": 307,
+    "y": 81,
+    "w": 71,
+    "h": 44
+   }
+  },
+  {
+   "img": "frames/17.jpg",
+   "chapter": "Using it",
+   "title": "Swap",
+   "note": "",
+   "press": "Your name (Profile)",
+   "tap": {
+    "x": 64,
+    "y": 17,
+    "w": 87,
+    "h": 34
+   }
+  },
+  {
+   "img": "frames/18.jpg",
+   "chapter": "Using it",
+   "title": "Profile & settings",
+   "note": "",
+   "press": "Close",
+   "tap": {
+    "x": 343,
+    "y": 88,
+    "w": 34,
+    "h": 34
+   }
+  },
+  {
+   "img": "frames/19.jpg",
+   "chapter": "Next time",
+   "title": "Opening the app again",
+   "note": "The next launch, same phone.",
+   "press": "",
+   "tap": null
+  },
+  {
+   "img": "frames/20.jpg",
+   "chapter": "Look around first",
+   "title": "A new phone: welcome",
+   "note": "Same app, a pilot who wants to see it before signing up.",
+   "press": "Continue",
+   "tap": {
+    "x": 24,
+    "y": 726,
+    "w": 345,
+    "h": 58
+   }
+  },
+  {
+   "img": "frames/21.jpg",
+   "chapter": "Look around first",
+   "title": "Welcome 2 of 3",
+   "note": "",
+   "press": "Continue",
+   "tap": {
+    "x": 24,
+    "y": 726,
+    "w": 345,
+    "h": 58
+   }
+  },
+  {
+   "img": "frames/22.jpg",
+   "chapter": "Look around first",
+   "title": "Welcome 3 of 3",
+   "note": "",
+   "press": "Look around first",
+   "tap": {
+    "x": 24,
+    "y": 728,
+    "w": 345,
+    "h": 52
+   }
+  },
+  {
+   "img": "frames/23.jpg",
+   "chapter": "Look around first",
+   "title": "The sample month",
+   "note": "A made-up roster. Nothing is saved.",
+   "press": "Crew",
+   "tap": {
+    "x": 234,
+    "y": 81,
+    "w": 71,
+    "h": 44
+   }
+  },
+  {
+   "img": "frames/24.jpg",
+   "chapter": "Look around first",
+   "title": "Sample crew",
+   "note": "",
+   "press": "A colleague",
+   "tap": {
+    "x": 27,
+    "y": 616,
+    "w": 339,
+    "h": 76
+   }
+  },
+  {
+   "img": "frames/25.jpg",
+   "chapter": "Look around first",
+   "title": "A colleague’s month",
+   "note": "",
+   "press": "Their trip on the 8th",
+   "tap": {
+    "x": 79,
+    "y": 467,
+    "w": 44,
+    "h": 62
+   }
+  },
+  {
+   "img": "frames/26.jpg",
+   "chapter": "Look around first",
+   "title": "Their trip at a glance",
+   "note": "Item 21 on the board: when they leave, where they stay, when they’re back — and your days beside theirs.",
+   "press": "Close",
+   "tap": {
+    "x": 331,
+    "y": 92,
+    "w": 44,
+    "h": 44
+   }
+  },
+  {
+   "img": "frames/27.jpg",
+   "chapter": "Look around first",
+   "title": "Their List",
+   "note": "Item 21: only the edge times — when they leave and when they land back.",
+   "press": "Create my account",
+   "tap": null
+  },
+  {
+   "img": "frames/28.jpg",
+   "chapter": "Look around first",
+   "title": "Ready: create the account",
+   "note": "From the sample straight to sign-up.",
+   "press": "",
+   "tap": null
+  }
+ ]
+}
