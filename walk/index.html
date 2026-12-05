@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Walk the app · RosterView</title>
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--ink:#14202e;--muted:#5d6b7c;--line:#dde3ea;--accent:#2f8fd8;--auto:#b4570e;--auto-soft:#fff1e4}
+@media (prefers-color-scheme:dark){:root{--bg:#0e141b;--card:#17202a;--ink:#e8eef5;--muted:#9aa8b8;--line:#2a3541;--accent:#5aaef0;--auto:#f0a35c;--auto-soft:#3a2614}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+.top{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:16px 22px 0}
+.top h1{font-size:20px;margin:0}
+.top .made{color:var(--muted);font-size:13px}
+.main{display:flex;gap:28px;padding:16px 22px 28px;align-items:flex-start;justify-content:center}
+.phone{position:relative;flex:none;border-radius:44px;background:#000;padding:10px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.phone .scr{position:relative;height:calc(min(84vh,820px) - 20px);aspect-ratio:393/852;border-radius:36px;overflow:hidden;background:#fff;cursor:pointer}
+.phone img{display:block;width:100%;height:100%;object-fit:fill}   /* the screen IS the shot's shape, so the ring lands on its button */
+.ring{position:absolute;border-radius:14px;border:3px solid #ff3b6b;box-shadow:0 0 0 4px rgba(255,59,107,.25);pointer-events:none;animation:pulse 1.3s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 3px rgba(255,59,107,.35)}50%{box-shadow:0 0 0 10px rgba(255,59,107,.05)}}
+@media (prefers-reduced-motion:reduce){.ring{animation:none}}
+.side{flex:1;max-width:470px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:14px}
+.ch{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.count{float:right;color:var(--muted);font-size:13px;font-weight:600}
+.t{font-size:22px;font-weight:800;margin:4px 0 6px;line-height:1.2}
+.auto[hidden]{display:none}
+.auto{display:inline-block;background:var(--auto-soft);color:var(--auto);font-size:12px;font-weight:800;border-radius:99px;padding:3px 10px;margin-bottom:6px}
+.note{color:var(--muted);margin:0 0 8px}
+.press{font-weight:700}
+.press span{display:inline-block;border:2px solid #ff3b6b;border-radius:8px;padding:1px 8px;margin-left:4px}
+.nav{display:flex;gap:10px;margin:12px 0 4px}
+button{font:inherit;cursor:pointer}
+.b{flex:1;border:0;border-radius:12px;padding:12px;font-weight:800;background:var(--accent);color:#fff}
+.b.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.b:disabled{opacity:.4;cursor:default}
+.keys{color:var(--muted);font-size:12.5px}
+.chaps{display:flex;flex-wrap:wrap;gap:8px}
+.chaps button{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:99px;padding:6px 12px;font-size:13.5px;font-weight:700}
+.chaps button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.dots{display:flex;flex-wrap:wrap;gap:4px;margin-top:12px}
+.dots i{width:14px;height:6px;border-radius:3px;background:var(--line);cursor:pointer}
+.dots i.a{background:#f0a35c}.dots i.on{background:var(--accent)}
+textarea{width:100%;min-height:74px;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit;background:transparent;color:var(--ink);resize:vertical}
+label{font-weight:700;font-size:13.5px;display:block;margin-bottom:6px}
+.row{display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.small{font-size:12.5px;color:var(--muted)}
+.lnk{background:none;border:0;color:var(--accent);font-weight:700;padding:0}
+@media (max-width:820px){.main{flex-direction:column;align-items:center}.phone .scr{height:calc(min(78vh,720px) - 20px)}.side{max-width:none;width:100%}}
+</style>
+</head>
+<body>
+<div class="top"><h1>Walk the app</h1><span class="made" id="made">Loading…</span></div>
+<div class="main">
+  <div class="phone" aria-label="The app screen"><div class="scr" id="scr" role="button" tabindex="0" aria-label="Press, go to the next screen"><img id="img" alt=""><div class="ring" id="ring" hidden></div></div></div>
+  <div class="side">
+    <div class="card" aria-live="polite">
+      <span class="count" id="count"></span><div class="ch" id="ch"></div>
+      <div class="t" id="t"></div>
+      <div class="auto" id="auto" hidden>Opened by the app</div>
+      <p class="note" id="note"></p>
+      <div class="press" id="press"></div>
+      <div class="nav"><button class="b ghost" id="back">← Back</button><button class="b" id="next">Next →</button></div>
+      <div class="keys">Tap the ringed button on the phone, press Next, or use ← → on the keyboard.</div>
+      <div class="dots" id="dots" aria-hidden="true"></div>
+    </div>
+    <div class="card"><div class="chaps" id="chaps"></div></div>
+    <div class="card">
+      <label for="mine">Your note on this screen</label>
+      <textarea id="mine" placeholder="Like it? Something to change? Kept on this computer only."></textarea>
+      <div class="row"><button class="b ghost" id="copy" style="flex:none;padding:9px 14px">Copy all my notes</button><span class="small" id="copied"></span></div>
+      <p class="small" style="margin:10px 0 0">Made by a script that presses each button in the real app file, with a made-up pilot and nothing sent anywhere. The airline's own roster page can't be shown (it needs the airline sign-in), so a plain stand-in takes its place.</p>
+    </div>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let W=null, i=0;
+const key=()=>"walk_note_"+(W?W.app:"")+"_"+i;
+function show(k){
+  if(!W) return; i=Math.max(0,Math.min(W.frames.length-1,k));
+  const f=W.frames[i]; $("img").src=f.img; $("img").alt=f.title;
+  $("ch").textContent=f.chapter; $("t").textContent=f.title; $("note").textContent=f.note||"";
+  $("auto").hidden=!f.auto; $("count").textContent=(i+1)+" / "+W.frames.length;
+  $("press").innerHTML=f.press?"Next press:<span></span>":(i===W.frames.length-1?"The end of the walk.":"");
+  if(f.press) $("press").querySelector("span").textContent=f.press;
+  const r=$("ring");
+  if(f.tap){ const s=$("scr").clientWidth/W.w; r.hidden=false;
+    r.style.left=(f.tap.x*s-4)+"px"; r.style.top=(f.tap.y*s-4)+"px"; r.style.width=(f.tap.w*s+8)+"px"; r.style.height=(f.tap.h*s+8)+"px"; }
+  else r.hidden=true;
+  $("back").disabled=i===0; $("next").disabled=i===W.frames.length-1;
+  [...$("dots").children].forEach((d,j)=>d.classList.toggle("on",j===i));
+  [...$("chaps").children].forEach(b=>b.classList.toggle("on",b.dataset.c===f.chapter));
+  $("mine").value=localStorage.getItem(key())||"";
+  if(W.frames[i+1]){ const p=new Image(); p.src=W.frames[i+1].img; }
+  try{ history.replaceState(null,"","#"+(i+1)); }catch(e){}
+}
+$("next").onclick=()=>show(i+1); $("back").onclick=()=>show(i-1);
+$("scr").onclick=()=>show(i+1);
+$("scr").onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); show(i+1); } };
+document.addEventListener("keydown",e=>{ if(e.target.tagName==="TEXTAREA") return; if(e.key==="ArrowRight") show(i+1); if(e.key==="ArrowLeft") show(i-1); });
+$("mine").oninput=()=>{ try{ const v=$("mine").value; if(v) localStorage.setItem(key(),v); else localStorage.removeItem(key()); }catch(e){} };
+$("copy").onclick=async()=>{
+  const out=W.frames.map((f,j)=>{ const v=localStorage.getItem("walk_note_"+W.app+"_"+j); return v?`${j+1}. ${f.title}: ${v}`:""; }).filter(Boolean);
+  const txt=`Walk the app (app ${W.app}, made ${W.made.slice(0,10)})\n`+(out.join("\n")||"(no notes)");
+  try{ await navigator.clipboard.writeText(txt); $("copied").textContent="Copied — paste it to Claude."; }
+  catch(e){ $("mine").value=txt; $("copied").textContent="Couldn't copy: the notes are in the box, select and copy them."; }
+};
+window.addEventListener("resize",()=>show(i));
+fetch("walk.json?"+Date.now()).then(r=>r.json()).then(w=>{
+  W=w; const d=new Date(w.made);
+  $("made").textContent=`Made ${d.toLocaleString(undefined,{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})} from the app file ${w.tag?w.tag+" + changes, ":""}${w.app} · ${w.frames.length} screens`;
+  $("dots").innerHTML=w.frames.map(f=>`<i class="${f.auto?"a":""}" title="${f.title.replace(/"/g,"&quot;")}"></i>`).join("");
+  [...$("dots").children].forEach((d,j)=>d.onclick=()=>show(j));
+  const cs=[...new Set(w.frames.map(f=>f.chapter))];
+  $("chaps").innerHTML=cs.map(c=>`<button data-c="${c}">${c}</button>`).join("");
+  [...$("chaps").children].forEach(b=>b.onclick=()=>show(w.frames.findIndex(f=>f.chapter===b.dataset.c)));
+  const h=+(location.hash||"").slice(1); show(h>0?h-1:0);
+}).catch(e=>{ $("made").textContent="The walk hasn't been made yet ("+e.message+")."; });
+</script>
+</body>
+</html>
