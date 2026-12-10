@@ -1,5 +1,5 @@
 {
- "made": "2026-12-10T16:05:02.731Z",
+ "made": "2026-12-10T16:23:08.502Z",
  "app": "a747f1313b90",
  "tag": "R209",
  "w": 393,
@@ -196,17 +196,30 @@
    "img": "frames/16.jpg",
    "chapter": "Using it",
    "title": "Crew",
-   "note": "",
-   "press": "Swap",
+   "note": "New in R209: who lands at or leaves your base airports.",
+   "press": "Who’s at HND · NRT",
    "tap": {
-    "x": 307,
-    "y": 81,
-    "w": 71,
-    "h": 44
+    "x": 12,
+    "y": 298,
+    "w": 369,
+    "h": 74
    }
   },
   {
    "img": "frames/17.jpg",
+   "chapter": "Using it",
+   "title": "Who’s at the airport",
+   "note": "Made-up colleagues. Landing and taking off at HND and NRT, today; the arrows move a day.",
+   "press": "Close, then Swap",
+   "tap": {
+    "x": 331,
+    "y": 16,
+    "w": 44,
+    "h": 44
+   }
+  },
+  {
+   "img": "frames/18.jpg",
    "chapter": "Using it",
    "title": "Swap",
    "note": "",
@@ -219,7 +232,7 @@
    }
   },
   {
-   "img": "frames/18.jpg",
+   "img": "frames/19.jpg",
    "chapter": "Using it",
    "title": "Profile & settings",
    "note": "",
@@ -232,7 +245,7 @@
    }
   },
   {
-   "img": "frames/19.jpg",
+   "img": "frames/20.jpg",
    "chapter": "Next time",
    "title": "Opening the app again",
    "note": "The next launch, same phone.",
@@ -240,7 +253,23 @@
    "tap": null
   },
   {
-   "img": "frames/20.jpg",
+   "img": "frames/21.jpg",
+   "chapter": "Next time",
+   "title": "After the update: What’s new",
+   "note": "Shown once to every pilot after the update to R209. The watch pictures and the watch line show on phones with the new build (61).",
+   "press": "",
+   "tap": null
+  },
+  {
+   "img": "frames/22.jpg",
+   "chapter": "Next time",
+   "title": "Signed out: the sign-in page",
+   "note": "What a pilot sees after signing out, or on a new phone with an account already.",
+   "press": "",
+   "tap": null
+  },
+  {
+   "img": "frames/23.jpg",
    "chapter": "Look around first",
    "title": "A new phone: welcome",
    "note": "Same app, a pilot who wants to see it before signing up.",
@@ -253,7 +282,7 @@
    }
   },
   {
-   "img": "frames/21.jpg",
+   "img": "frames/24.jpg",
    "chapter": "Look around first",
    "title": "Welcome 2 of 3",
    "note": "",
@@ -266,7 +295,7 @@
    }
   },
   {
-   "img": "frames/22.jpg",
+   "img": "frames/25.jpg",
    "chapter": "Look around first",
    "title": "Welcome 3 of 3",
    "note": "",
@@ -279,7 +308,7 @@
    }
   },
   {
-   "img": "frames/23.jpg",
+   "img": "frames/26.jpg",
    "chapter": "Look around first",
    "title": "The sample month",
    "note": "A made-up roster. Nothing is saved.",
@@ -292,7 +321,7 @@
    }
   },
   {
-   "img": "frames/24.jpg",
+   "img": "frames/27.jpg",
    "chapter": "Look around first",
    "title": "Sample crew",
    "note": "",
@@ -305,7 +334,7 @@
    }
   },
   {
-   "img": "frames/25.jpg",
+   "img": "frames/28.jpg",
    "chapter": "Look around first",
    "title": "A colleague’s month",
    "note": "",
@@ -318,7 +347,7 @@
    }
   },
   {
-   "img": "frames/26.jpg",
+   "img": "frames/29.jpg",
    "chapter": "Look around first",
    "title": "Their trip at a glance",
    "note": "Item 21 on the board: when they leave, where they stay, when they’re back — and your days beside theirs.",
@@ -331,7 +360,7 @@
    }
   },
   {
-   "img": "frames/27.jpg",
+   "img": "frames/30.jpg",
    "chapter": "Look around first",
    "title": "Their List",
    "note": "Item 21: only the edge times — when they leave and when they land back.",
@@ -339,7 +368,7 @@
    "tap": null
   },
   {
-   "img": "frames/28.jpg",
+   "img": "frames/31.jpg",
    "chapter": "Look around first",
    "title": "Ready: create the account",
    "note": "From the sample straight to sign-up.",
