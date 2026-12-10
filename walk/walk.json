@@ -1,7 +1,7 @@
 {
- "made": "2026-12-05T17:44:24.761Z",
- "app": "50b5f5ec4fd8",
- "tag": "R206",
+ "made": "2026-12-10T16:05:02.731Z",
+ "app": "a747f1313b90",
+ "tag": "R209",
  "w": 393,
  "h": 852,
  "frames": [
@@ -113,11 +113,11 @@
    "img": "frames/09.jpg",
    "chapter": "Using it",
    "title": "Month",
-   "note": "Your month in colour. Today has the blue circle.",
+   "note": "Your month in colour. Today has a blue ring.",
    "press": "Today’s box",
    "tap": {
-    "x": 325,
-    "y": 397,
+    "x": 221,
+    "y": 463,
     "w": 52,
     "h": 62
    }
