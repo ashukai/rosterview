@@ -1644,47 +1644,49 @@ function mailParts(kind, i){
   const img=(f,alt)=>`<img src="${MAIL_IMG}${f}" width="560" alt="${esc(alt)}" style="display:block;width:100%;max-width:560px;height:auto;border:0;border-radius:18px">`;
   const kick=t=>`<p style="margin:30px 0 4px;${F}font-size:13px;line-height:18px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#1c5f91">${t}</p>`;
   const h=t=>`<p style="margin:0 0 10px;${F}font-size:22px;line-height:28px;font-weight:700;color:#0b1a2a;letter-spacing:-.3px">${t}</p>`;
-  const me=p(`I'm Alen, an airline pilot, and I build RosterView myself. Thank you for signing up.`);
+  const me=p(`Thank you for signing up. RosterView is made by pilots, for crews like yours.`);
   const ask=`<table role="presentation" width="100%" style="border-collapse:collapse;margin:0 0 6px">
       ${step(1,`<b>How your roster reaches you</b>: a website, a crew app, a PDF or an email.`)}
-      ${step(2,`<b>One month of it</b>, as a screenshot or a PDF. Cover up any names you like. I never need your password.`)}</table>
+      ${step(2,`<b>One month of it</b>, as a screenshot or a PDF. Cover up any names you like. We never need your password.`)}</table>
     ${p(`Just reply to this email with them, or in the app go to <b>Profile › Get my airline working</b>.`)}`;
   let subject, pre, body;
   if(kind==="founder"){
     subject=`Be RosterView's founder pilot at ${al||"your airline"}`;
-    pre=`Help me bring ${al||"your airline"} on board and RosterView is yours, free for life.`;
+    pre=`Help us bring ${al||"your airline"} on board and RosterView is yours, free for life.`;
     body=`${p(`Hi ${first},`)}${me}
-      ${p(`RosterView can't read ${AL} rosters yet. I'd love to change that, and you could be the pilot who makes it happen.`)}
+      ${p(`RosterView can't read ${AL} rosters yet. We'd love to change that, and you could be the pilot who makes it happen.`)}
       <table role="presentation" width="100%" style="border-collapse:separate;margin:4px 0 22px"><tr><td style="background:#0e3a5c;background-image:linear-gradient(160deg,#0e3a5c 0%,#1c5f91 100%);border-radius:18px;padding:22px 24px">
         <p style="margin:0 0 6px;${F}font-size:13px;line-height:18px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#9fd6fb">Founder pilot</p>
-        <p style="margin:0 0 8px;${F}font-size:22px;line-height:28px;font-weight:700;color:#ffffff;letter-spacing:-.3px">Help me bring ${AL} on board, and RosterView is yours free, for life.</p>
+        <p style="margin:0 0 8px;${F}font-size:22px;line-height:28px;font-weight:700;color:#ffffff;letter-spacing:-.3px">Help us bring ${AL} on board, and RosterView is yours free, for life.</p>
         <p style="margin:0;${F}font-size:15px;line-height:22px;color:#d4e6f5">That includes everything paid that we add later.</p>
       </td></tr></table>
-      ${p(`All I need is two things:`)}${ask}
+      ${p(`All we need is two things:`)}${ask}
       ${p(`As soon as it reads, you and every colleague at ${AL} can bring the roster in with one tap: your month in colour, who you're flying with, and your family seeing when you land.`)}`;
   } else if(kind==="help"){
     subject=`Welcome to RosterView. Can I help with your roster?`;
-    pre=`Your roster isn't in yet. Here's how, and I'm happy to help.`;
+    pre=`Your roster isn't in yet. Here's how, and we're happy to help.`;
     body=`${p(`Hi ${first},`)}${me}
-      ${p(`I noticed your roster hasn't made it into the app yet. It takes about a minute:`)}
+      ${p(`We noticed your roster hasn't made it into the app yet. It takes about a minute:`)}
       <table role="presentation" width="100%" style="border-collapse:collapse;margin:0 0 6px">
         ${step(1,`Open RosterView and tap <b>Import</b>.`)}
         ${step(2,`Sign in on your airline's own page, as you always do. RosterView never sees your password.`)}
         ${step(3,`Tap <b>Import this roster</b>. Your month appears in colour.`)}</table>
-      ${p(`Stuck somewhere? Reply with a screenshot of what you see and I'll sort it out.`)}`;
+      ${p(`Stuck somewhere? Reply with a screenshot of what you see and we'll sort it out.`)}`;
   } else {
     subject=`Welcome to RosterView`;
-    pre=`Your roster is in. How can I help?`;
+    pre=`Your roster is in. How can we help?`;
     body=`${p(`Hi ${first},`)}${me}
-      ${p(`Your roster made it in, great to have you on board. How can I help? A code without a name, a time that looks wrong, or an idea for something you'd like: just reply. I read every one.`)}`;
+      ${p(`Your roster made it in, great to have you on board. How can we help? A code without a name, a time that looks wrong, or an idea for something you'd like: just reply. We read every one.`)}`;
   }
-  const soon=`${kick("Coming in the next update")}${h("A fresh look, and RosterView on your Apple Watch.")}
-      ${p(`Your next duty on your wrist, in four styles. See exactly what changed after every new roster. And a sick day can stay yours: hide it, and colleagues and family see Unallocated.`,"color:#4a5867")}
-      ${img("hero.jpg","RosterView on iPhone with a month of flights, days off and standby in colour, and Apple Watch showing tomorrow's flight")}
-      <div style="height:14px;line-height:14px;font-size:1px">&nbsp;</div>
-      ${img("watch.jpg","Two Apple Watch Ultra faces: today off with tomorrow's check-in, and a flight landing in 5 hours 05")}
-      <div style="height:14px;line-height:14px;font-size:1px">&nbsp;</div>
-      ${img("changes.jpg","What changed after an import: one flight swapped for another and one moved, with the times before and after")}`;
+  const pair=(l,r)=>`<table role="presentation" width="100%" style="border-collapse:collapse"><tr>
+      <td width="50%" valign="top" style="padding:0 6px 12px 0">${l}</td><td width="50%" valign="top" style="padding:0 0 12px 6px">${r}</td></tr></table>`;
+  const shot=(f,alt)=>`<img src="${MAIL_IMG}${f}" width="270" alt="${esc(alt)}" style="display:block;width:100%;max-width:270px;height:auto;border:0;border-radius:16px">`;
+  const soon=`${kick("Inside RosterView")}${h("Your month, every trip, and your crew.")}
+      ${pair(shot("s-month.jpg","Your month at a glance: flights, days off, standby and training, each in its own colour"), shot("s-flight.jpg","Every trip in detail: duty times, crew, the weather and your time on the ground"))}
+      ${pair(shot("s-swap.jpg","Find a swap that works: both weeks side by side, with what changes for you"), shot("s-family.jpg","Family sees when you land: every day in plain words, in their own time"))}
+      ${kick("Coming soon")}${h("RosterView on your Apple Watch.")}
+      ${p(`Your next flight on your watch face, counting down to check-in and landing. Four styles to choose from.`,"color:#4a5867")}
+      ${pair(shot("s-watch.jpg","Your next flight on Apple Watch, counting down to check-in and landing"), shot("s-styles.jpg","Four watch styles: next flight, route, countdown and red tile"))}`;
   const html=`<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(pre)}</div>
 <table role="presentation" width="100%" style="border-collapse:collapse;background:#ffffff"><tr><td align="center" style="padding:8px 0 24px">
 <table role="presentation" width="600" style="border-collapse:collapse;width:100%;max-width:600px"><tr><td style="padding:16px 20px">
@@ -1692,8 +1694,8 @@ function mailParts(kind, i){
     <td style="${F}font-size:15px;font-weight:600;color:#0b1a2a">RosterView</td></tr></table>
   ${body}
   ${soon}
-  ${p(`Thanks again, and have a good trip.`,"margin-top:28px")}
-  ${p(`Alen<br><span style="color:#6b7886">Pilot, and the maker of RosterView</span>`)}
+  ${p(`Thanks again, and have a good trip.`,"margin-top:16px")}
+  ${p(`The RosterView team`)}
 </td></tr></table></td></tr></table>`;
   const textOnly=html.replace(/<br\s*\/?>/g,"\n").replace(/<\/(p|tr|div)>/g,"\n").replace(/<[^>]+>/g,"").replace(/&nbsp;/g," ")
     .replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/[ \t]+/g," ").replace(/\n\s*\n+/g,"\n\n").trim();
