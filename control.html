@@ -445,13 +445,14 @@ const S={tab:(()=>{ try{ const t=localStorage.getItem("cr_tab"); return ["today"
          missing:new Set(), view:"", kind:"", q:"", chart:"active", loadedAt:0, err:"", pilot:null, timer:null};
 
 async function load(){
-  if(DEMO){ demoData(); draw(); return; }
+  if(DEMO){ demoData(); S.foundersOk=true; S.founders=S.founders||new Set(); draw(); return; }
   try{
     const [codes,named,imports,airlines]=await Promise.all([tryRpc("admin_cr_codes",{},[]), tryRest("airline_codes?select=*&order=airline,code",[],"airline_codes"),
       tryRpc("admin_cr_imports",{p_limit:1000},[]), tryRpc("admin_airlines",{},[])]);
     Object.assign(S,{codes:codes||[], named:named||[], imports:imports||[], airlines:airlines||[]});
     S.lbhelp=await tryRpc("admin_logbook_help",{},[]) || [];
     S.dlv=await tryRpc("admin_logbook_deliveries",{},[]) || [];
+    S.founders=new Set(((await tryRpc("admin_founders",{},null))||[]).map(f=>f.user_id)); S.foundersOk=!S.missing.has("admin_founders");
     S.sugg=await tryRpc("admin_code_suggestions",{},[]) || [];
     S.hotels=await tryRpc("admin_hotels",{},[]) || [];
     S.msgs=await tryRpc("admin_messages_list",{},[]) || [];
@@ -743,9 +744,9 @@ function newWeekHtml(){
   if(!ps.length) return `<div class="empty">Nobody new this week.</div>`;
   const rows=ps.slice(0,10).map(p=>{ const m=mailSent(p.id);
     const st=+p.months ? `<span class="tag good">roster in</span>` : `<span class="tag warn">no roster</span>`;
-    return `<tr class="tap" onclick="openPilot('${esc(p.id)}')"><td class="pn"><span class="who">${esc(p.pilot)}</span> <span class="faint">${esc(p.airline||"")}</span></td>
+    return `<tr class="tap" onclick="openPilot('${esc(p.id)}')"><td class="pn"><span class="who">${esc(p.pilot)}</span>${founderStar(p.id)} <span class="faint">${esc(p.airline||"")}</span></td>
       <td class="num muted">${ago(p.joined)}</td><td>${st}</td><td class="num">${isOnline(p)?`<span class="dot on"></span> now`:`<span class="muted">${ago(p.last_seen)}</span>`}</td>
-      <td style="text-align:right">${m?`<span class="faint">emailed ${ago(m.at)}</span>`:`<button class="btn sm" onclick="event.stopPropagation();openPilot('${esc(p.id)}').then(openMail)">✉︎ Welcome</button>`}</td></tr>`; }).join("");
+      <td style="text-align:right;white-space:nowrap">${S.foundersOk&&!isFounder(p.id)?`<button class="btn sm" onclick="toggleFounder('${esc(p.id)}',event)" title="Free for life once Pro exists">☆ Founder</button> `:""}${m?`<span class="faint">emailed ${ago(m.at)}</span>`:`<button class="btn sm" onclick="event.stopPropagation();openPilot('${esc(p.id)}').then(openMail)">✉︎ Welcome</button>`}</td></tr>`; }).join("");
   const noR=ps.filter(p=>!+p.months).length, mailed=ps.filter(p=>mailSent(p.id)).length;
   return `<div class="faint" style="font-size:12.5px;margin:-4px 0 6px">${num(ps.length)} new · ${num(ps.length-noR)} with a roster · ${num(noR)} without · ${num(mailed)} emailed</div>
     <div class="scroll" style="max-height:330px"><table class="compact pl1 newl"><thead><tr><th>Pilot</th><th class="num">Joined</th><th>Roster</th><th class="num">Last seen</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
@@ -1012,7 +1013,7 @@ function pilotsTable(rows){
     </tr></thead><tbody>
     ${rows.slice(0,800).map(p=>{ const im=p._imp;
       return `<tr class="tap" onclick="openPilot('${esc(p.id)}')">
-      <td class="pn" title="${esc(p.pilot)} · ${esc(p.airline)}"><span class="who">${esc(p.pilot)}</span>${isNewPilot(p)?` <span class="tag good">new</span>`:""} <span class="faint">${esc(p.airline)}${p.rank?" · "+esc(RK_SHORT(p.rank)):""}${p.staff?" · #"+esc(p.staff):""}</span></td>
+      <td class="pn" title="${esc(p.pilot)} · ${esc(p.airline)}"><span class="who">${esc(p.pilot)}</span>${founderStar(p.id)}${isNewPilot(p)?` <span class="tag good">new</span>`:""} <span class="faint">${esc(p.airline)}${p.rank?" · "+esc(RK_SHORT(p.rank)):""}${p.staff?" · #"+esc(p.staff):""}</span></td>
       <td class="num muted">${ago(p.joined)}</td>
       <td class="num">${p._on?`<span class="dot on" title="in the app now"></span> now`:ago(p.last_seen)}</td>
       <td><span class="tag${isBehind(p,cur)?" warn":""}"${isBehind(p,cur)?` title="Behind: most pilots are on ${esc(vlabel("R"+[...cur].sort((a,b)=>b-a)[1===cur.size?0:1]))} or newer"`:""}>${esc(vlabel(p.app_tag))}</span></td>
@@ -1918,10 +1919,27 @@ async function copyMail(){
   const ok=$("#mailOk"); if(ok) ok.innerHTML=`<b style="color:var(--good-ink,#1d7a3c)">Copied.</b> In the new message, click in the text and press ⌘V.`;
   if(i.email) location.href=`mailto:${encodeURIComponent(i.email)}?subject=${encodeURIComponent(m.subject)}`;
 }
+/* FOUNDER NEXT TO EVERY PILOT (Alen, 12 Dec 2026: "do we have a founder option next
+   to each pilot that joins?"). A star beside the name once marked; a one-tap button in
+   the new-pilots list and on the pilot's card. The list of founders needs SQL part 65;
+   without it the card's button still works (part 63). */
+function isFounder(id){ return !!(S.founders && S.founders.has(id)) || !!(S.pilot && S.pilot.id===id && (S.pilot.flags||{}).founder); }
+function founderStar(id){ return isFounder(id) ? ` <span class="tag good" title="Founder pilot · free for life">★ founder</span>` : ""; }
+async function toggleFounder(id, ev){
+  if(ev) ev.stopPropagation();
+  const on=!isFounder(id);
+  if(on===false && !confirm("Take away founder (free for life) from this pilot?")) return;
+  try{
+    if(!DEMO) await rpc("admin_pilot_flag_set",{p_user:id, p_key:"founder", p_value:on});
+    S.founders=S.founders||new Set(); on ? S.founders.add(id) : S.founders.delete(id);
+    if(S.pilot && S.pilot.id===id) S.pilot.flags=Object.assign({}, S.pilot.flags, {founder:on});
+    draw(); try{ drawSide(); drawMail(); }catch(e){}
+  }catch(e){ alert("Could not change it: "+(e.message||e)); }
+}
 async function setFounder(id, on){
   if(DEMO){ S.pilot.flags=Object.assign({}, S.pilot.flags, {founder:on}); drawMail(); drawSide(); return; }
   try{ await rpc("admin_pilot_flag_set",{p_user:id, p_key:"founder", p_value:!!on});
-    S.pilot.flags=Object.assign({}, S.pilot.flags, {founder:!!on}); drawMail(); drawSide(); }
+    S.pilot.flags=Object.assign({}, S.pilot.flags, {founder:!!on}); S.founders=S.founders||new Set(); on?S.founders.add(id):S.founders.delete(id); drawMail(); drawSide(); }
   catch(e){ alert(/unknown switch|admin_pilot_flag_set|PGRST202|does not exist/.test(e.message) ? "Run SQL part 63 first." : e.message); }
 }
 
@@ -1972,7 +1990,7 @@ function drawSide(){
         <div><b style="${+i.errors_7d?"color:var(--bad-ink)":""}">${num(i.errors_7d)}</b><span>errors in 7 days</span></div>
       </div>
       <div class="row-form" style="margin:10px 0 4px"><button class="btn sm primary" onclick="openMail()">✉︎ Welcome email</button>
-        ${(P.flags||{}).founder?`<span class="tag good">Founder pilot · free for life</span>`:""}
+        <button class="btn sm${(P.flags||{}).founder?" primary":""}" onclick="toggleFounder('${esc(P.id)}')" title="Free for life once Pro exists">${(P.flags||{}).founder?"★ Founder pilot · free for life":"☆ Make founder"}</button>
         <span class="faint" style="font-size:12px">${(m=>m?`Copied for them ${ago(m.at)}`:(i.email?"Asks how you can help, shows what's coming in 1.0.6":"No email on this account"))(mailSent(P.id))}</span></div>`);
   const mo=(P.months||[])[P.mi||0], pg=mo&&pageFor(P,mo.month), rp=pg&&(P.rep||{})[pg.id];
   const key=[P.id, P.mi||0, (P.months||[]).length, mo?mo.updated_at||"":"", pg?pg.id:"", rp?(rp.loading?"l":rp.err?"e":"y"):"n", (P.events||[]).length].join("|");
