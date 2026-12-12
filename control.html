@@ -451,6 +451,7 @@ async function load(){
       tryRpc("admin_cr_imports",{p_limit:1000},[]), tryRpc("admin_airlines",{},[])]);
     Object.assign(S,{codes:codes||[], named:named||[], imports:imports||[], airlines:airlines||[]});
     S.lbhelp=await tryRpc("admin_logbook_help",{},[]) || [];
+    S.dlv=await tryRpc("admin_logbook_deliveries",{},[]) || [];
     S.sugg=await tryRpc("admin_code_suggestions",{},[]) || [];
     S.hotels=await tryRpc("admin_hotels",{},[]) || [];
     S.msgs=await tryRpc("admin_messages_list",{},[]) || [];
@@ -1480,9 +1481,48 @@ function lbhelpHtml(){
       <td style="min-width:300px"><div class="row-form"><select id="lbS_${esc(h.id)}" aria-label="Status">${Object.keys(LBH_WORD).map(k=>`<option value="${k}"${h.status===k?" selected":""}>${LBH_WORD[k]}</option>`).join("")}</select></div>
         <div class="row-form"><textarea id="lbR_${esc(h.id)}" placeholder="Reply — the pilot reads this in their logbook">${esc(h.reply||"")}</textarea></div>
         <div class="row-form"><button class="btn sm primary" onclick="saveLbh('${esc(h.id)}')">Save</button>
-          <button class="btn sm" onclick="deleteLbh('${esc(h.id)}')">Delete the file</button>
+          <button class="btn sm" onclick="deleteLbh('${esc(h.id)}')">Delete the file</button></div>
+        <div class="row-form"><button class="btn sm" onclick="pickDeliver('${esc(h.id)}','${esc(h.user_id)}')">Put it in their logbook…</button>
+          ${dlvLine(h.user_id)}
           ${(Date.now()-new Date(h.created_at))>25*86400000?`<span class="tag warn">delete within 30 days</span>`:""}</div></td></tr>`).join("")}
   </tbody></table></div>`;
+}
+/* ---------- PUT A FIXED LOGBOOK IN FOR THEM (SQL part 64, 12 Dec 2026) ----------
+   The file is the one make-logbook.sh writes from the pilot's own file with the
+   app's importer. Their app adds it on its next open, add-only: nothing already in
+   their logbook is changed or removed, and they can take it out again in one tap. */
+const DLV_WORD={waiting:"waiting for their next open", added:"in their logbook", undone:"they took it out", cancelled:"replaced"};
+function dlvLine(uid){
+  const d=(S.dlv||[]).find(x=>x.user_id===uid); if(!d) return "";
+  const h=Math.round(+d.block_min||0);
+  return `<span class="faint">Sent ${ago(d.created_at)}: ${num(+d.n||0)} entries · ${num(Math.floor(h/60))}:${String(h%60).padStart(2,"0")} — <b>${esc(DLV_WORD[d.status]||d.status)}</b>${d.done_at?" "+ago(d.done_at):""}</span>`;
+}
+function pickDeliver(helpId, uid){
+  const inp=document.createElement("input"); inp.type="file"; inp.accept=".json,application/json";
+  inp.onchange=async ()=>{ const f=inp.files&&inp.files[0]; if(f) await sendDeliver(helpId, uid, f.name, await f.text()); };
+  inp.click();
+}
+async function sendDeliver(helpId, uid, fname, text){
+  let doc=null; try{ doc=JSON.parse(text); }catch(e){ alert("That isn't a logbook file (not JSON)."); return; }
+  const rows=Array.isArray(doc) ? doc : (doc && Array.isArray(doc.entries) ? doc.entries : null);
+  if(!rows || !rows.length){ alert("There are no logbook entries in it."); return; }
+  const h=(S.lbhelp||[]).find(x=>x.id===helpId)||{}, pilot=h.pilot||"this pilot";
+  const block=Math.round(rows.reduce((a,e)=>a+((e&&!e.sim)?(+e.block||0):0),0)), sims=rows.filter(e=>e&&e.sim).length;
+  const hm=num(Math.floor(block/60))+":"+String(block%60).padStart(2,"0");
+  if(!confirm(`Put ${num(rows.length)} entries (${num(rows.length-sims)} flights, ${num(sims)} simulator) — ${hm} — into ${pilot}'s logbook?\n\n`
+    +`Their app adds them the next time it opens (R213 or later). Nothing already in their logbook is changed or removed, and they can take these out again in one tap.`)) return;
+  const name=String(doc.from||h.name||fname||"").slice(0,200);
+  let data=JSON.stringify({kind:"rosterview-logbook", version:2, from:name, entries:rows});
+  if(DEMO){ (S.dlv=S.dlv||[]).unshift({user_id:uid, n:rows.length, block_min:block, status:"waiting", created_at:new Date().toISOString()}); draw(); return; }
+  try{
+    if(data.length>3000000 && typeof CompressionStream!=="undefined"){        // the app reads "gz1:" (packed) as well
+      const gz=new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+      let bin=""; for(let i=0;i<gz.length;i+=8192) bin+=String.fromCharCode.apply(null, gz.subarray(i,i+8192));
+      data="gz1:"+btoa(bin);
+    }
+    await rpc("admin_logbook_deliver",{p_user:uid, p_help:helpId, p_name:name, p_data:data, p_n:rows.length, p_block:block, p_note:""});
+    await load();
+  }catch(e){ alert(/admin_logbook_deliver|PGRST|does not exist|404/i.test(String(e&&e.message||e)) ? "Run SQL part 64 first." : (e.message||String(e))); }
 }
 async function downloadLbh(id, name){
   try{
