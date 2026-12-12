@@ -503,7 +503,7 @@ function draw(){
       ${S.tab==="today"?`
       <section class="card c5" aria-labelledby="hKpi"><h2 id="hKpi">Right now</h2><div class="cap">${S.loadedAt?"Updated "+hhmm(S.loadedAt):""}${DEMO?" · made-up data":""}</div>${kpiHtml()}</section>
       <section class="card c7" aria-labelledby="hNeed"><h2 id="hNeed">Needs you</h2><div class="cap">Things a pilot is stuck on, newest first</div>${needHtml()}</section>
-      <section class="card c7" aria-labelledby="hNew"><h2 id="hNew">New this week</h2><div class="cap">Everyone who joined in the last 7 days, and how far they got</div>${newWeekHtml()}</section>
+      <section class="card c7" aria-labelledby="hFeed"><h2 id="hFeed">Activity</h2><div class="cap">What pilots did, newest first. Screens opened are not listed</div>${feedHtml()}</section>
       <section class="card c5" aria-labelledby="hAir"><h2 id="hAir">Airlines</h2><div class="cap">Is each airline working? Click one for its pilots</div>${airlinesHtml()}</section>
       <section class="card c7" aria-labelledby="hTrend"><h2 id="hTrend">${({active:"Active pilots",signups:"Sign-ups",errors:"Errors",imports:"Roster imports"})[S.chart]} per day</h2>
         <div class="cap">Last 60 days</div>
@@ -511,7 +511,7 @@ function draw(){
           `<button role="tab" aria-selected="${S.chart===k}" class="${S.chart===k?"on":""}" onclick="S.chart='${k}';draw()">${l}</button>`).join("")}</div>
         <div class="chart" id="trend">${trendSvg()}</div></section>
       <section class="card c5" aria-labelledby="hFun"><h2 id="hFun">How far pilots get</h2><div class="cap">Every pilot, from signing up onwards</div>${funnelHtml()}</section>
-      <section class="card c12" aria-labelledby="hFeed"><h2 id="hFeed">Activity</h2><div class="cap">What pilots did, newest first. Screens opened are not listed</div>${feedHtml()}</section>
+      <section class="card c12" aria-labelledby="hNew"><h2 id="hNew">New this week</h2><div class="cap">Everyone who joined in the last 7 days, and how far they got</div>${newWeekHtml()}</section>
       `:""}
       ${S.tab==="pilots"?`
       <section class="card c12" aria-labelledby="hPil"><h2 id="hPil">All pilots</h2><div class="cap">Click a column to sort, a pilot for everything about them, an import to see it beside the original. A green dot is in the app now.</div>${pilotsHtml()}</section>
