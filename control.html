@@ -505,9 +505,9 @@ function draw(){
       ${S.tab==="today"?`
       <section class="card c5" aria-labelledby="hKpi"><h2 id="hKpi">Right now</h2><div class="cap">${S.loadedAt?"Updated "+hhmm(S.loadedAt):""}${DEMO?" · made-up data":""}</div>${kpiHtml()}</section>
       <section class="card c7" aria-labelledby="hNeed"><h2 id="hNeed">Needs you</h2><div class="cap">Things a pilot is stuck on, newest first</div>${needHtml()}</section>
-      <section class="card c7" aria-labelledby="hTrend"><h2 id="hTrend">${({active:"Active pilots per day",total:"Pilots in total",signups:"Sign-ups per day",errors:"Errors per day",imports:"Roster imports per day"})[S.chart]}</h2>
-        <div class="cap">Every day since the first pilot${trendRows().length?" · "+trendRows().length+" days":""}</div>
-        <div class="tabs" role="tablist">${[["active","Active pilots"],["total","Total pilots"],["signups","Sign-ups"],["imports","Roster imports"],["errors","Errors"]].map(([k,l])=>
+      <section class="card c7" aria-labelledby="hTrend"><h2 id="hTrend">${({active:"Active pilots per day",total:"Pilots in total",totalcc:"Cabin crew in total",signups:"Sign-ups per day",errors:"Errors per day",imports:"Roster imports per day"})[S.chart]}</h2>
+        <div class="cap">Every day since the first sign-up${trendRows().length?" · "+trendRows().length+" days":""}</div>
+        <div class="tabs" role="tablist">${[["active","Active pilots"],["total","Total pilots"],["totalcc","Total cabin crew"],["signups","Sign-ups"],["imports","Roster imports"],["errors","Errors"]].map(([k,l])=>
           `<button role="tab" aria-selected="${S.chart===k}" class="${S.chart===k?"on":""}" onclick="S.chart='${k}';draw()">${l}</button>`).join("")}</div>
         <div class="chart" id="trend">${trendSvg()}</div></section>
       <section class="card c5" aria-labelledby="hAir"><h2 id="hAir">Airlines</h2><div class="cap">Is each airline working? Click one for its pilots</div>${airlinesHtml()}</section>
@@ -2058,7 +2058,16 @@ function setTab(k){ S.tab=k; try{ localStorage.setItem("cr_tab", k); }catch(e){}
    like Active pilots; bars were too thin to read across months. */
 function trendRows(){ const all=S.daily||[]; const k=all.findIndex(r=>(+r.active||0)+(+r.signups||0)+(+r.imports||0)>0); return k>0 ? all.slice(k) : all; }
 // "Total pilots": the running count of sign-ups, the growth line
-function trendVals(rows,key){ if(key!=="total") return rows.map(r=>+r[key]||0); let t=0; return rows.map(r=>(t+=(+r.signups||0))); }
+/* Total pilots and Total cabin crew, as two separate growth lines (Alen, 13 Dec 2026).
+   Counted from everyone's join date and job: a cabin rank (Purser, Cabin Crew…) is cabin
+   crew, anything else a pilot — the same rule as the app. */
+const CABIN_RX=/purser|cabin|flight attendant|steward|hostess|\bcsd\b|\bcsm\b|\bscc\b|\bccm\b/i;
+const isCabinP=p=>CABIN_RX.test(String(p&&p.rank||""));
+function trendVals(rows,key){
+  if(key!=="total" && key!=="totalcc") return rows.map(r=>+r[key]||0);
+  const want=key==="totalcc", days=(S.pilots||[]).filter(p=>p.joined && isCabinP(p)===want).map(p=>String(p.joined).slice(0,10)).sort();
+  let j=0; return rows.map(r=>{ const d=String(r.day).slice(0,10); while(j<days.length && days[j]<=d) j++; return j; });
+}
 function trendSvg(){
   const rows=trendRows(); if(!rows.length) return `<div class="empty">No data yet.</div>`;
   const key=S.chart, vals=trendVals(rows,key), max=Math.max(1,...vals);
@@ -2076,10 +2085,10 @@ function trendSvg(){
       +`<circle cx="${pts[n-1][0]}" cy="${pts[n-1][1]}" r="4" fill="${color}" stroke="var(--card)" stroke-width="2"/>`;
   }
   const hits=rows.map((r,i)=>`<rect class="hit" x="${L+bw*i}" y="${T}" width="${bw}" height="${ih}" data-i="${i}"/>`).join("");
-  const last=vals[n-1], tot=key==="total"?last:vals.reduce((a,b)=>a+b,0);
+  const grow=key==="total"||key==="totalcc", last=vals[n-1], tot=grow?last:vals.reduce((a,b)=>a+b,0);
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(key)} per day, ${n} days since the start. Today ${last}, total ${tot}.">${g}${marks}
     <line id="xh" class="gl" x1="0" x2="0" y1="${T}" y2="${T+ih}" style="display:none;stroke:var(--faint)"/>${hits}</svg>
-    <div class="faint" style="font-size:12px;margin-top:4px">${key==="total"?`Now <b style="color:var(--ink)">${num(last)}</b> pilots · ${n} days`:`Today <b style="color:var(--ink)">${num(last)}</b> · all ${n} days <b style="color:var(--ink)">${num(tot)}</b>${key==="active"?" pilot-days":""}`}</div>`;
+    <div class="faint" style="font-size:12px;margin-top:4px">${grow?`Now <b style="color:var(--ink)">${num(last)}</b> ${key==="total"?"pilots":"cabin crew"} · ${n} days`:`Today <b style="color:var(--ink)">${num(last)}</b> · all ${n} days <b style="color:var(--ink)">${num(tot)}</b>${key==="active"?" pilot-days":""}`}</div>`;
 }
 function niceMax(v){ const p=Math.pow(10,Math.floor(Math.log10(Math.max(1,v)))); for(const m of [1,2,2.5,5,10]) if(m*p>=v) return m*p; return 10*p; }
 function wireChart(){
@@ -2088,7 +2097,7 @@ function wireChart(){
   const L=34, R=8, W=760, bw=(W-L-R)/rows.length;
   svg.querySelectorAll(".hit").forEach(h=>{
     h.addEventListener("mousemove",ev=>{ const i=+h.dataset.i, r=rows[i];
-      tip.innerHTML=`${dshort(String(r.day).slice(0,10))} · <b>${num(trendVals(rows,key)[i])}</b> ${({active:"active pilots",total:"pilots in total",signups:"sign-ups",errors:"errors",imports:"roster imports"})[key]}`;
+      tip.innerHTML=`${dshort(String(r.day).slice(0,10))} · <b>${num(trendVals(rows,key)[i])}</b> ${({active:"active pilots",total:"pilots in total",totalcc:"cabin crew in total",signups:"sign-ups",errors:"errors",imports:"roster imports"})[key]}`;
       tip.style.display="block"; tip.style.left=ev.clientX+"px"; tip.style.top=ev.clientY+"px";
       xh.style.display=""; const x=L+bw*i+bw/2; xh.setAttribute("x1",x); xh.setAttribute("x2",x); });
     h.addEventListener("mouseleave",()=>{ tip.style.display="none"; xh.style.display="none"; });
@@ -2130,7 +2139,7 @@ function demoData(){
   const now=Date.now(), min=60000, day=86400000;
   const names=[["Sam Taylor","AJX","First Officer"],["Kenji Sato","AJX","Captain"],["Aiko Tanaka","AJX","First Officer"],["Marta Ruiz","Example Air","First Officer"],
     ["David Miller","AJX","Captain"],["Priya Nair","AJX","First Officer"],["Lena Novak","Example Air","Captain"],["Chris Lee","AJX","First Officer"],
-    ["Omar Haddad","Example Airways","First Officer"],["Tom Brown","AJX","Second Officer"],["Yuki Mori","AJX","First Officer"],["Jonas Berg","Example Air","First Officer"],
+    ["Omar Haddad","Example Airways","First Officer"],["Tom Brown","AJX","Second Officer"],["Yuki Mori","AJX","Purser"],["Jonas Berg","Example Air","Cabin Crew"],
     ["Giulia Conti","Example Air","First Officer"]];
   S.pilots=names.map((n,i)=>({id:"p"+i, pilot:n[0], staff:String(20000+i*137), airline:n[1], rank:n[2],
     joined:new Date(now-(5+i*9)*day).toISOString(), last_seen:new Date(now-(i<5?i*2*min:i*7*3600000)).toISOString(),
