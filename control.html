@@ -464,7 +464,7 @@ async function load(){
     S.departed=await loadDeparted();
     S.seen=await tryRpc("admin_codes_seen",{p_airline:S.seenAir||"AJX"},[]) || [];
     const [sum,daily,online,events,errors,screens,funnel,pilots,requests]=await Promise.all([
-      tryRpc("admin_cr_summary",{},[]), tryRpc("admin_cr_daily",{p_days:60},[]), tryRpc("admin_cr_online",{p_minutes:15},[]),
+      tryRpc("admin_cr_summary",{},[]), tryRpc("admin_cr_daily",{p_days:365},[]), tryRpc("admin_cr_online",{p_minutes:15},[]),
       eventsNow(), tryRpc("admin_cr_errors",{p_days:14},[]), tryRpc("admin_cr_screens",{p_days:7},[]),
       tryRpc("admin_cr_funnel",{},[]), tryRpc("admin_cr_pilots",{},[]), tryRpc("admin_airline_requests",{},[])]);
     Object.assign(S,{sum:(sum||[])[0]||null, daily, online, events, errors, screens, funnel, pilots, requests, err:"", loadedAt:Date.now()});
@@ -505,9 +505,9 @@ function draw(){
       ${S.tab==="today"?`
       <section class="card c5" aria-labelledby="hKpi"><h2 id="hKpi">Right now</h2><div class="cap">${S.loadedAt?"Updated "+hhmm(S.loadedAt):""}${DEMO?" · made-up data":""}</div>${kpiHtml()}</section>
       <section class="card c7" aria-labelledby="hNeed"><h2 id="hNeed">Needs you</h2><div class="cap">Things a pilot is stuck on, newest first</div>${needHtml()}</section>
-      <section class="card c7" aria-labelledby="hTrend"><h2 id="hTrend">${({active:"Active pilots",signups:"Sign-ups",errors:"Errors",imports:"Roster imports"})[S.chart]} per day</h2>
-        <div class="cap">Last 60 days</div>
-        <div class="tabs" role="tablist">${[["active","Active pilots"],["signups","Sign-ups"],["imports","Roster imports"],["errors","Errors"]].map(([k,l])=>
+      <section class="card c7" aria-labelledby="hTrend"><h2 id="hTrend">${({active:"Active pilots per day",total:"Pilots in total",signups:"Sign-ups per day",errors:"Errors per day",imports:"Roster imports per day"})[S.chart]}</h2>
+        <div class="cap">Every day since the first pilot${trendRows().length?" · "+trendRows().length+" days":""}</div>
+        <div class="tabs" role="tablist">${[["active","Active pilots"],["total","Total pilots"],["signups","Sign-ups"],["imports","Roster imports"],["errors","Errors"]].map(([k,l])=>
           `<button role="tab" aria-selected="${S.chart===k}" class="${S.chart===k?"on":""}" onclick="S.chart='${k}';draw()">${l}</button>`).join("")}</div>
         <div class="chart" id="trend">${trendSvg()}</div></section>
       <section class="card c5" aria-labelledby="hAir"><h2 id="hAir">Airlines</h2><div class="cap">Is each airline working? Click one for its pilots</div>${airlinesHtml()}</section>
@@ -2053,39 +2053,42 @@ function tabsHtml(){
 function setTab(k){ S.tab=k; try{ localStorage.setItem("cr_tab", k); }catch(e){} draw(); window.scrollTo(0,0); }
 
 /* ---------- the trend chart (one series, one axis) ---------- */
+/* The whole history, so growth shows (Alen, 13 Dec 2026): the server keeps a year,
+   and the chart starts on the first day anything happened. Every series is a line,
+   like Active pilots; bars were too thin to read across months. */
+function trendRows(){ const all=S.daily||[]; const k=all.findIndex(r=>(+r.active||0)+(+r.signups||0)+(+r.imports||0)>0); return k>0 ? all.slice(k) : all; }
+// "Total pilots": the running count of sign-ups, the growth line
+function trendVals(rows,key){ if(key!=="total") return rows.map(r=>+r[key]||0); let t=0; return rows.map(r=>(t+=(+r.signups||0))); }
 function trendSvg(){
-  const rows=S.daily||[]; if(!rows.length) return `<div class="empty">No data yet.</div>`;
-  const key=S.chart, vals=rows.map(r=>+r[key]||0), max=Math.max(1,...vals);
+  const rows=trendRows(); if(!rows.length) return `<div class="empty">No data yet.</div>`;
+  const key=S.chart, vals=trendVals(rows,key), max=Math.max(1,...vals);
   const W=760, H=220, L=34, R=8, T=10, B=24, iw=W-L-R, ih=H-T-B, n=rows.length, bw=iw/n;
   const nice=niceMax(max), ticks=[0,nice/2,nice];
   const color = key==="errors" ? "var(--series-bad)" : "var(--series)";
   const y=v=>T+ih-(v/nice)*ih;
   let g=ticks.map(t=>`<line class="gl" x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}"/><text class="ax" x="${L-6}" y="${y(t)+3.5}" text-anchor="end">${num(t)}</text>`).join("");
   const step=Math.ceil(n/8);
-  g+=rows.map((r,i)=>i%step===0||i===n-1?`<text class="ax" x="${L+bw*i+bw/2}" y="${H-6}" text-anchor="middle">${dshort(String(r.day).slice(0,10))}</text>`:"").join("");
+  g+=rows.map((r,i)=>(i%step===0 && n-1-i>=step/2)||i===n-1?`<text class="ax" x="${L+bw*i+bw/2}" y="${H-6}" text-anchor="middle">${dshort(String(r.day).slice(0,10))}</text>`:"").join("");
   let marks="";
-  if(key==="active"){
+  {
     const pts=vals.map((v,i)=>[L+bw*i+bw/2, y(v)]);
     marks=`<path d="${pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join("")}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`
       +`<circle cx="${pts[n-1][0]}" cy="${pts[n-1][1]}" r="4" fill="${color}" stroke="var(--card)" stroke-width="2"/>`;
-  } else {
-    marks=vals.map((v,i)=>{ if(!v) return ""; const x=L+bw*i+1, w=Math.max(1,bw-2), h=Math.max(2,(v/nice)*ih), r=Math.min(4,w/2,h);
-      const yy=T+ih-h; return `<path fill="${color}" d="M${x} ${T+ih}V${yy+r}Q${x} ${yy} ${x+r} ${yy}H${x+w-r}Q${x+w} ${yy} ${x+w} ${yy+r}V${T+ih}Z"/>`; }).join("");
   }
   const hits=rows.map((r,i)=>`<rect class="hit" x="${L+bw*i}" y="${T}" width="${bw}" height="${ih}" data-i="${i}"/>`).join("");
-  const last=vals[n-1], tot=vals.reduce((a,b)=>a+b,0);
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(key)} per day, last ${n} days. Today ${last}, total ${tot}.">${g}${marks}
+  const last=vals[n-1], tot=key==="total"?last:vals.reduce((a,b)=>a+b,0);
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(key)} per day, ${n} days since the start. Today ${last}, total ${tot}.">${g}${marks}
     <line id="xh" class="gl" x1="0" x2="0" y1="${T}" y2="${T+ih}" style="display:none;stroke:var(--faint)"/>${hits}</svg>
-    <div class="faint" style="font-size:12px;margin-top:4px">Today <b style="color:var(--ink)">${num(last)}</b> · ${n} days <b style="color:var(--ink)">${num(tot)}</b>${key==="active"?" pilot-days":""}</div>`;
+    <div class="faint" style="font-size:12px;margin-top:4px">${key==="total"?`Now <b style="color:var(--ink)">${num(last)}</b> pilots · ${n} days`:`Today <b style="color:var(--ink)">${num(last)}</b> · all ${n} days <b style="color:var(--ink)">${num(tot)}</b>${key==="active"?" pilot-days":""}`}</div>`;
 }
 function niceMax(v){ const p=Math.pow(10,Math.floor(Math.log10(Math.max(1,v)))); for(const m of [1,2,2.5,5,10]) if(m*p>=v) return m*p; return 10*p; }
 function wireChart(){
   const tip=$("#tip"), svg=document.querySelector("#trend svg"); if(!svg) return;
-  const rows=S.daily||[], key=S.chart, xh=svg.querySelector("#xh");
+  const rows=trendRows(), key=S.chart, xh=svg.querySelector("#xh");
   const L=34, R=8, W=760, bw=(W-L-R)/rows.length;
   svg.querySelectorAll(".hit").forEach(h=>{
     h.addEventListener("mousemove",ev=>{ const i=+h.dataset.i, r=rows[i];
-      tip.innerHTML=`${dshort(String(r.day).slice(0,10))} · <b>${num(r[key])}</b> ${({active:"active pilots",signups:"sign-ups",errors:"errors",imports:"roster imports"})[key]}`;
+      tip.innerHTML=`${dshort(String(r.day).slice(0,10))} · <b>${num(trendVals(rows,key)[i])}</b> ${({active:"active pilots",total:"pilots in total",signups:"sign-ups",errors:"errors",imports:"roster imports"})[key]}`;
       tip.style.display="block"; tip.style.left=ev.clientX+"px"; tip.style.top=ev.clientY+"px";
       xh.style.display=""; const x=L+bw*i+bw/2; xh.setAttribute("x1",x); xh.setAttribute("x2",x); });
     h.addEventListener("mouseleave",()=>{ tip.style.display="none"; xh.style.display="none"; });
