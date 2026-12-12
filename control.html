@@ -147,6 +147,18 @@ button.kpi.tapk:hover{outline:2px solid var(--line)}
 .filters input[type=search]{min-width:min(340px,100%)}
 .filters select,.filters input{border:1px solid var(--line); background:var(--card); border-radius:9px; padding:6px 9px; font-size:12.5px}
 .need{display:flex; flex-direction:column; gap:8px}
+/* 12 Dec 2026, five control-room changes: grouped Needs you, one-line pilots, filter chips, week arrows, airlines, new this week */
+.ni.grp{background:color-mix(in srgb,var(--fill) 70%,var(--card))} .ni .cnt{display:inline-block; min-width:22px; padding:1px 7px; margin-right:6px; border-radius:20px; background:var(--ink); color:var(--card); font-size:11.5px; text-align:center}
+.ni .names a{color:inherit; text-decoration:underline; text-decoration-color:var(--line)} .nkids{display:flex; flex-direction:column; gap:6px; margin:-2px 0 4px 26px}
+.nkids .ni{padding:7px 10px} .newtag{font-size:10.5px; font-weight:800; letter-spacing:.3px; color:var(--good-ink); margin-left:6px; text-transform:uppercase}
+.kpi .dl{display:block; margin-top:3px; font-size:11.5px; font-weight:650; color:var(--faint); font-style:normal}
+.kpi .dl b{display:inline; font-size:11.5px; letter-spacing:0; font-weight:800} .dl .up{color:var(--good-ink)} .dl .down{color:var(--bad-ink)} .dl .upbad{color:var(--bad-ink)} .dl .downgood{color:var(--good-ink)}
+.chips{display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px} .chip{border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:20px; padding:5px 11px; font:inherit; font-size:12.5px; font-weight:650; cursor:pointer; white-space:nowrap}
+.chip b{font-weight:800; margin-left:4px; color:var(--sub)} .chip.on{background:var(--ink); color:var(--card); border-color:var(--ink)} .chip.on b{color:inherit} .chip:disabled{opacity:.4; cursor:default}
+table.pl1 td{padding:6px 10px 6px 0; white-space:nowrap; vertical-align:middle} table.pl1 td.pn{max-width:340px; overflow:hidden; text-overflow:ellipsis}
+table.pl1 .tag{padding:1px 6px}
+.airt td{vertical-align:middle} .newl td{vertical-align:middle}
+tr.oldbug td{opacity:.5} tr.oldbug:hover td{opacity:.85}
 .ni{display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border-radius:12px; background:var(--fill)}
 .ni b{display:block; font-size:13.5px} .ni span{font-size:12.5px; color:var(--sub)}
 .ni .dot{margin-top:6px}
@@ -428,7 +440,7 @@ async function tryRpc(fn, args, fallback){
 const S={tab:(()=>{ try{ const t=localStorage.getItem("cr_tab"); return ["today","pilots","rosters","messages","requests","usage","walk"].indexOf(t)>=0?t:"today"; }catch(e){ return "today"; } })(),
          msgs:[], msgTo:"all", msgForm:{}, del:{}, departed:[], depState:"", auto:[], autoForm:{}, gaps:[], gapForm:{},
          seenAir:"AJX", seen:[], seenAll:false, nm:{}, hotels:[], htForm:{},
-         pNew:false, sugg:[], sgEdit:{}, anyCode:{}, pAir:"", pSort:"joined", pDir:-1, lbhelp:[], named:[], imports:[], airlines:[], codeForm:null, imp:null, req:null, reqFiles:{},
+         pF:"", sugg:[], sgEdit:{}, anyCode:{}, pAir:"", pSort:"joined", pDir:-1, lbhelp:[], named:[], imports:[], airlines:[], codeForm:null, imp:null, req:null, reqFiles:{},
          sum:null, daily:[], online:[], events:[], errors:[], screens:[], funnel:[], pilots:[], requests:[],
          missing:new Set(), view:"", kind:"", q:"", chart:"active", loadedAt:0, err:"", pilot:null, timer:null};
 
@@ -491,6 +503,8 @@ function draw(){
       ${S.tab==="today"?`
       <section class="card c5" aria-labelledby="hKpi"><h2 id="hKpi">Right now</h2><div class="cap">${S.loadedAt?"Updated "+hhmm(S.loadedAt):""}${DEMO?" · made-up data":""}</div>${kpiHtml()}</section>
       <section class="card c7" aria-labelledby="hNeed"><h2 id="hNeed">Needs you</h2><div class="cap">Things a pilot is stuck on, newest first</div>${needHtml()}</section>
+      <section class="card c7" aria-labelledby="hNew"><h2 id="hNew">New this week</h2><div class="cap">Everyone who joined in the last 7 days, and how far they got</div>${newWeekHtml()}</section>
+      <section class="card c5" aria-labelledby="hAir"><h2 id="hAir">Airlines</h2><div class="cap">Is each airline working? Click one for its pilots</div>${airlinesHtml()}</section>
       <section class="card c7" aria-labelledby="hTrend"><h2 id="hTrend">${({active:"Active pilots",signups:"Sign-ups",errors:"Errors",imports:"Roster imports"})[S.chart]} per day</h2>
         <div class="cap">Last 60 days</div>
         <div class="tabs" role="tablist">${[["active","Active pilots"],["signups","Sign-ups"],["imports","Roster imports"],["errors","Errors"]].map(([k,l])=>
@@ -540,7 +554,7 @@ function draw(){
         <div class="cap">Pilots who made a family code and who joined with it. They see that pilot's roster and year, nothing else. The codes themselves are never shown here.</div>${familyHtml()}</section>
       `:""}
       ${S.tab==="usage"?`
-      <section class="card c7" aria-labelledby="hBugs"><h2 id="hBugs">Bugs pilots hit</h2><div class="cap">Last 14 days, grouped by message</div>${bugsHtml()}</section>
+      <section class="card c7" aria-labelledby="hBugs"><h2 id="hBugs">Bugs pilots hit</h2><div class="cap">Last 14 days, grouped by message, most pilots first. Greyed: not seen on the version most pilots have</div>${bugsHtml()}</section>
       <section class="card c12" aria-labelledby="hSlow"><h2 id="hSlow">Slow screens</h2><div class="cap">What took over half a second on somebody's phone, last 14 days. Sent by the app from R193. Click one to see whose.</div>${slowHtml()}</section>
       <section class="card c5" aria-labelledby="hScr"><h2 id="hScr">Screens used</h2><div class="cap">How many pilots used each screen, last 7 days. You are not counted</div>${screensHtml()}</section>
       `:""}
@@ -580,18 +594,35 @@ function headerHtml(){
   </header>`;
 }
 const live=o=>Date.now()-new Date(o.seen_at).getTime() < 3*60000;
+/* Against last week (12 Dec 2026): each tile says which way it went, from the
+   60-day series the trend chart already uses. Up is green except for errors. */
+function weekDelta(){
+  const d=(S.daily||[]).slice(), n=d.length; if(n<15) return {};
+  const sum=(a,b,k)=>d.slice(a,b).reduce((t,x)=>t+(+x[k]||0),0);
+  return { today:[+d[n-1].active||0, +d[n-8].active||0, new Date(d[n-8].day).toLocaleDateString("en-GB",{weekday:"short"})],
+    avg7:[sum(n-7,n,"active")/7, sum(n-14,n-7,"active")/7], sign:[sum(n-7,n,"signups"), sum(n-14,n-7,"signups")],
+    err:[+d[n-1].errors||0, +d[n-2].errors||0] };
+}
+function dlHtml(now, before, label, badUp, pct){
+  if(before==null || isNaN(now) || isNaN(before)) return "";
+  const diff=now-before;
+  if(Math.abs(diff)<(pct?0.5:1) || (pct && !before)) return `<em class="dl">same as ${esc(label)}</em>`;
+  const v=pct ? Math.round(Math.abs(diff)/before*100)+"%" : num(Math.round(Math.abs(diff)));
+  const cls=diff>0 ? (badUp?"upbad":"up") : (badUp?"downgood":"down");
+  return `<em class="dl"><b class="${cls}">${diff>0?"▲":"▼"} ${v}</b> vs ${esc(label)}</em>`;
+}
 function kpiHtml(){
-  const s=S.sum||{};
-  const k=(v,l,cls,dot)=>`<div class="kpi ${cls||""}"><b>${v==null?"–":num(v)}</b><span>${dot?`<i class="dot ${dot}"></i>`:""}${l}</span></div>`;
+  const s=S.sum||{}, w=weekDelta();
+  const k=(v,l,cls,dot,dl)=>`<div class="kpi ${cls||""}"><b>${v==null?"–":num(v)}</b><span>${dot?`<i class="dot ${dot}"></i>`:""}${l}</span>${dl||""}</div>`;
   return `<div class="kpis">
     ${k(s.online_now,"online now","", "")}
-    ${k(s.active_today,"people today")}
-    ${k(s.active_7d,"people in 7 days")}
+    ${k(s.active_today,"people today","","", w.today?dlHtml(w.today[0],w.today[1],"last "+w.today[2]):"")}
+    ${k(s.active_7d,"people in 7 days","","", w.avg7?dlHtml(w.avg7[0],w.avg7[1],"the week before, a day",false,true):"")}
     ${k(s.pilots,"pilots signed up")}
     <button class="kpi tapk" onclick="showNewPilots()"
-      title="Show who"><b>${s.signups_7d==null?"–":num(s.signups_7d)}</b><span>new in 7 days · show who ›</span></button>
+      title="Show who"><b>${s.signups_7d==null?"–":num(s.signups_7d)}</b><span>new in 7 days · show who ›</span>${w.sign?dlHtml(w.sign[0],w.sign[1],"the week before"):""}</button>
     ${k(s.never_imported,"never imported a roster", (+s.never_imported? "":""), (+s.never_imported?"warn":""))}
-    <button class="kpi tapk ${+s.errors_24h?"bad":""}" onclick="openBugs()" title="See what went wrong"><b>${s.errors_24h==null?"–":num(s.errors_24h)}</b><span>${+s.errors_24h?`<i class="dot bad"></i>`:""}errors in 24 h · ${num(s.error_pilots_24h)} pilot${+s.error_pilots_24h===1?"":"s"} · see ›</span></button>
+    <button class="kpi tapk ${+s.errors_24h?"bad":""}" onclick="openBugs()" title="See what went wrong"><b>${s.errors_24h==null?"–":num(s.errors_24h)}</b><span>${+s.errors_24h?`<i class="dot bad"></i>`:""}errors in 24 h · ${num(s.error_pilots_24h)} pilot${+s.error_pilots_24h===1?"":"s"} · see ›</span>${w.err?dlHtml(w.err[0],w.err[1],"yesterday",true):""}</button>
     <button class="kpi tapk" onclick="showLogbookPilots()" title="Show who"><b>${s.logbooks==null?"–":num(s.logbooks)}</b><span>logbooks · ${num(s.logbook_entries)} entries · show who ›</span></button>
   </div>`;
 }
@@ -626,41 +657,68 @@ function dur(a,b){ const m=Math.max(0,Math.round((new Date(b)-new Date(a))/60000
    cross, or all at once. Kept on this computer only, by what the line is about
    and when: the same thing happening again (a new failed import, a new bug)
    comes back as a new line. */
-const NEED_DONE_KEY="cr_need_done";
+const NEED_DONE_KEY="cr_need_done", NEED_SEEN_KEY="cr_need_seen";
+/* "New since you last looked": the time of the previous visit, read once when the page opens. */
+const NEED_PREV=(()=>{ let v=0; try{ v=+localStorage.getItem(NEED_SEEN_KEY)||0; localStorage.setItem(NEED_SEEN_KEY, String(Date.now())); }catch(e){} return v; })();
 function needDone(){ try{ return new Set(JSON.parse(localStorage.getItem(NEED_DONE_KEY)||"[]")); }catch(e){ return new Set(); } }
 function needKey(n){ return String(n.uid||"")+"|"+String(n.at||"")+"|"+String(n.t||"").replace(/<[^>]+>/g,"").slice(0,60); }
 function needClear(keys){ const d=needDone(); keys.forEach(k=>d.add(k)); try{ localStorage.setItem(NEED_DONE_KEY, JSON.stringify([...d].slice(-600))); }catch(e){} draw(); }
 function needUnclear(){ try{ localStorage.removeItem(NEED_DONE_KEY); }catch(e){} draw(); }
+/* GROUPED (12 Dec 2026, Alen: "once i start getting more users it will be hard to
+   read"). The same kind of thing is one line ("3 old logbooks would not import:
+   Marta, Aiko, Tom"), opened with a tap; the worst and biggest come first; a
+   line that arrived since your last visit says NEW. */
+const NEED_GROUPS={lbfile:["logbook file sent that won't import","logbook files sent that won't import"], request:["airline request to answer","airline requests to answer"],
+  lbfail:["old logbook would not import","old logbooks would not import"], empty:["roster import read nothing","roster imports read nothing"],
+  noroster:["new pilot with no roster yet","new pilots with no roster yet"], airline:["airline with pilots but no way in","airlines with pilots but no way in"], bug:["bug on 2 or more phones","bugs on 2 or more phones"]};
+function needIsNew(n){ return NEED_PREV && Date.parse(n.at||"")>NEED_PREV; }
 function needHtml(){
   const all=needList(), done=needDone(), out=all.filter(n=>!done.has(needKey(n))), cleared=all.length-out.length;
-  const keys=out.slice(0,14).map(needKey);
-  const foot=`<div class="needft">${out.length?`<button class="btn sm" onclick='needClear(${esc(JSON.stringify(keys))})'>Clear all${out.length>14?" shown":""}</button>`:""}
+  const groups={}; out.forEach(n=>(groups[n.g||"x"] ||= []).push(n));
+  const list=Object.keys(groups).map(g=>({g, items:groups[g], bad:groups[g].some(n=>n.dot==="bad"), at:groups[g].map(n=>String(n.at||"")).sort().pop()}))
+    .sort((a,b)=>(b.bad-a.bad) || (b.items.length-a.items.length) || b.at.localeCompare(a.at));
+  const fresh=out.filter(needIsNew).length;
+  S.needOpen=S.needOpen||{};
+  const allKeys=out.map(needKey);
+  const foot=`<div class="needft">${out.length?`<button class="btn sm" onclick='needClear(${esc(JSON.stringify(allKeys))})'>Clear all ${num(out.length)}</button>`:""}
     ${cleared?`<a href="#" onclick="event.preventDefault();needUnclear()">${num(cleared)} cleared · show them again</a>`:""}</div>`;
   if(!out.length) return `<div class="empty">Nothing waiting on you.</div>${cleared?foot:""}`;
-  return `<div class="need scroll" style="max-height:360px">${out.slice(0,14).map((n,i)=>`<div class="ni"${n.uid?` style="cursor:pointer" onclick="openPilot('${esc(n.uid)}')"`:""}>
-    <i class="dot ${n.dot}"></i><div><b>${n.t}</b><span>${n.s} · ${ago(n.at)}</span></div>
-    <button class="nix" title="Clear this" aria-label="Clear this" onclick='event.stopPropagation();needClear([${esc(JSON.stringify(keys[i]))}])'>✕</button></div>`).join("")}</div>${foot}`;
+  const one=(n,kid)=>{ const k=needKey(n);
+    return `<div class="ni"${n.uid?` style="cursor:pointer" onclick="openPilot('${esc(n.uid)}')"`:""}>
+    <i class="dot ${n.dot}"></i><div style="flex:1;min-width:0"><b>${n.t}${needIsNew(n)?`<span class="newtag">new</span>`:""}</b><span>${n.s} · ${ago(n.at)}</span></div>
+    <button class="nix" title="Clear this" aria-label="Clear this" onclick='event.stopPropagation();needClear([${esc(JSON.stringify(k))}])'>✕</button></div>`; };
+  const html=list.map(G=>{
+    if(G.items.length===1) return one(G.items[0]);
+    const nm=NEED_GROUPS[G.g]||["thing","things"], open=!!S.needOpen[G.g], keys=G.items.map(needKey), nNew=G.items.filter(needIsNew).length;
+    const who=[...new Map(G.items.filter(n=>n.who).map(n=>[n.uid||n.who,n])).values()];
+    return `<div class="ni grp" style="cursor:pointer" onclick="S.needOpen['${G.g}']=!S.needOpen['${G.g}'];draw()" aria-expanded="${open}">
+      <i class="dot ${G.bad?"bad":"warn"}"></i><div style="flex:1;min-width:0"><b><span class="cnt">${num(G.items.length)}</span>${esc(nm[1])}${nNew?`<span class="newtag">${num(nNew)} new</span>`:""}</b>
+      <span class="names">${who.length?who.slice(0,5).map(n=>n.uid?`<a href="#" onclick="event.preventDefault();event.stopPropagation();openPilot('${esc(n.uid)}')">${esc(n.who)}</a>`:esc(n.who)).join(", ")+(who.length>5?` and ${num(who.length-5)} more`:"")+" · ":""}latest ${ago(G.at)} · ${open?"hide":"show each"} ›</span></div>
+      <button class="nix" title="Clear these ${num(G.items.length)}" aria-label="Clear these" onclick='event.stopPropagation();needClear(${esc(JSON.stringify(keys))})'>✕</button></div>
+      ${open?`<div class="nkids">${G.items.map(n=>one(n,true)).join("")}</div>`:""}`; }).join("");
+  return `${fresh?`<div class="faint" style="font-size:12.5px;margin:-4px 0 8px"><b style="color:var(--good-ink)">${num(fresh)} new</b> since you last looked (${esc(new Date(NEED_PREV).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}))})</div>`:""}
+    <div class="need scroll" style="max-height:420px">${html}</div>${foot}`;
 }
 function needList(){
   const out=[];
-  (S.lbhelp||[]).filter(h=>h.status==="new").forEach(h=>out.push({at:h.created_at, dot:"bad", uid:h.user_id,
+  (S.lbhelp||[]).filter(h=>h.status==="new").forEach(h=>out.push({at:h.created_at, dot:"bad", uid:h.user_id, g:"lbfile", who:h.pilot,
     t:`${esc(h.pilot)} sent a logbook file that won't import`, s:`${esc(h.name||"")} · ${esc(h.reason||"")} · under Requests`}));
-  (S.requests||[]).filter(r=>r.status==="new").forEach(r=>out.push({at:r.updated_at, dot:"warn",
+  (S.requests||[]).filter(r=>r.status==="new").forEach(r=>out.push({at:r.updated_at, dot:"warn", g:"request", who:r.airline, uid:r.user_id,
     t:`${esc(r.airline)} — ${esc(r.pilot)} wants their airline added`, s:`${num(r.samples)} file${+r.samples===1?"":"s"} · answer it under Requests`}));
-  (S.events||[]).filter(e=>e.kind==="logbook_import_failed").slice(0,8).forEach(e=>out.push({at:e.at, dot:"bad", uid:e.user_id,
+  (S.events||[]).filter(e=>e.kind==="logbook_import_failed").slice(0,40).forEach(e=>out.push({at:e.at, dot:"bad", uid:e.user_id, g:"lbfail", who:e.pilot,
     t:`${esc(e.pilot)}'s old logbook would not import`, s:esc(((e.data||{}).reason||"")+((e.data||{}).format?" · "+(e.data||{}).format:""))}));
-  (S.events||[]).filter(e=>e.kind==="import_empty"||e.kind==="import_failed").slice(0,8).forEach(e=>out.push({at:e.at, dot:"bad", uid:e.user_id,
+  (S.events||[]).filter(e=>e.kind==="import_empty"||e.kind==="import_failed").slice(0,40).forEach(e=>out.push({at:e.at, dot:"bad", uid:e.user_id, g:"empty", who:e.pilot,
     t:`${esc(e.pilot)} (${esc(e.airline)}) imported and got nothing`, s:esc(((e.data||{}).parser||"")+((e.data||{}).reason?" · "+(e.data||{}).reason:""))}));
   /* Signed up and nothing imported after 6 hours: say what they tried, from
      their own records, so it is clear where they stopped. */
-  (S.pilots||[]).filter(p=>!+p.months && (Date.now()-new Date(p.joined))>6*3600000 && (Date.now()-new Date(p.joined))<30*86400000).slice(0,10)
+  (S.pilots||[]).filter(p=>!+p.months && (Date.now()-new Date(p.joined))>6*3600000 && (Date.now()-new Date(p.joined))<30*86400000).slice(0,60)
     .forEach(p=>{
       const ev=(S.events||[]).filter(e=>e.user_id===p.id), has=k=>ev.some(e=>e.kind===k||(e.kind==="view"&&e.view===k));
       const tried=[has("import")&&"opened Import", has("portal_open")&&"opened their airline's page", has("import_paste")&&"pasted",
         has("import_file")&&"imported a file", has("import_screenshot")&&"added a screenshot", has("duty_added")&&"added a duty by hand",
         has("import_empty")&&"an import read nothing", has("roster_sample_picked")&&"picked a file to send us", has("airline_request")&&"asked for their airline"].filter(Boolean);
       const src=srcSaid(ev);
-      out.push({at:p.joined, dot:"warn", uid:p.id, t:`${esc(p.pilot)} (${esc(p.airline)}) signed up ${ago(p.joined)}, no roster on the server yet`,
+      out.push({at:p.joined, dot:"warn", uid:p.id, g:"noroster", who:p.pilot, t:`${esc(p.pilot)} (${esc(p.airline)}) signed up ${ago(p.joined)}, no roster on the server yet`,
         s: (src ? "Their roster comes as "+SRC_SAID[src]+" — "+SRC_ASK[src]+". " : "")
            + (tried.length ? "They "+tried.join(", ") : "No sign of trying to import — they may be stuck at the first step")});
     });
@@ -670,12 +728,42 @@ function needList(){
     const asked=new Set((S.requests||[]).map(r=>String(r.airline||"").toUpperCase()).concat((S.requests||[]).map(r=>String(r.airline_code||"").toUpperCase())));
     Object.keys(by).forEach(a=>{ const ps=by[a]; if(a==="?" || ps.some(p=>+p.months) || asked.has(a.toUpperCase())) return;
       const newest=ps.map(p=>p.joined).sort().pop();
-      out.push({at:newest, dot:"warn", uid:ps[0].id, t:`${esc(a)}: ${ps.length} pilot${ps.length===1?"":"s"}, no roster yet, nobody has sent us one`,
+      out.push({at:newest, dot:"warn", uid:ps[0].id, g:"airline", who:a, t:`${esc(a)}: ${ps.length} pilot${ps.length===1?"":"s"}, no roster yet, nobody has sent us one`,
         s:"The app can't read this airline yet — ask them for a screenshot of their roster page"}); }); }
-  (S.errors||[]).filter(b=>+b.pilots>=2).slice(0,5).forEach(b=>out.push({at:b.last_at, dot:"bad",
+  (S.errors||[]).filter(b=>+b.pilots>=2).slice(0,20).forEach(b=>out.push({at:b.last_at, dot:"bad", g:"bug",
     t:`A bug on ${num(b.pilots)} phones`, s:esc(String(b.msg).slice(0,110))}));
   out.sort((a,b)=>String(b.at).localeCompare(String(a.at)));
   return out;
+}
+/* NEW THIS WEEK (12 Dec 2026): each newcomer once, with where they got to and
+   whether you wrote to them (the welcome email, from this computer). */
+function newWeekHtml(){
+  const ps=(S.pilots||[]).filter(isNewPilot).sort((a,b)=>String(b.joined).localeCompare(String(a.joined)));
+  if(!ps.length) return `<div class="empty">Nobody new this week.</div>`;
+  const rows=ps.slice(0,10).map(p=>{ const m=mailSent(p.id);
+    const st=+p.months ? `<span class="tag good">roster in</span>` : `<span class="tag warn">no roster</span>`;
+    return `<tr class="tap" onclick="openPilot('${esc(p.id)}')"><td class="pn"><span class="who">${esc(p.pilot)}</span> <span class="faint">${esc(p.airline||"")}</span></td>
+      <td class="num muted">${ago(p.joined)}</td><td>${st}</td><td class="num">${isOnline(p)?`<span class="dot on"></span> now`:`<span class="muted">${ago(p.last_seen)}</span>`}</td>
+      <td style="text-align:right">${m?`<span class="faint">emailed ${ago(m.at)}</span>`:`<button class="btn sm" onclick="event.stopPropagation();openPilot('${esc(p.id)}').then(openMail)">✉︎ Welcome</button>`}</td></tr>`; }).join("");
+  const noR=ps.filter(p=>!+p.months).length, mailed=ps.filter(p=>mailSent(p.id)).length;
+  return `<div class="faint" style="font-size:12.5px;margin:-4px 0 6px">${num(ps.length)} new · ${num(ps.length-noR)} with a roster · ${num(noR)} without · ${num(mailed)} emailed</div>
+    <div class="scroll" style="max-height:330px"><table class="compact pl1 newl"><thead><tr><th>Pilot</th><th class="num">Joined</th><th>Roster</th><th class="num">Last seen</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${ps.length>10?`<a href="#" style="font-size:12.5px" onclick="event.preventDefault();showNewPilots()">All ${num(ps.length)} in Pilots ›</a>`:""}`;
+}
+/* AIRLINES (12 Dec 2026): one row each, so "is airline X working?" is one look. */
+function airlinesHtml(){
+  const by={}; (S.pilots||[]).forEach(p=>{ (by[p.airline||"?"] ||= []).push(p); });
+  const req=a=>(S.requests||[]).filter(r=>r.status==="new" && [r.airline,r.airline_code].some(x=>String(x||"").toUpperCase()===String(a).toUpperCase())).length;
+  const rows=Object.keys(by).map(a=>{ const ps=by[a], withR=ps.filter(p=>+p.months).length;
+    return {a, n:ps.length, act:ps.filter(p=>sinceDays(p.last_seen)<=7).length, withR, stuck:ps.length-withR, req:req(a), newest:ps.map(p=>p.joined).sort().pop()}; })
+    .sort((x,y)=>y.n-x.n || x.a.localeCompare(y.a));
+  if(!rows.length) return `<div class="empty">No pilots yet.</div>`;
+  return `<div class="scroll" style="max-height:330px"><table class="compact pl1 airt"><thead><tr><th>Airline</th><th class="num">Pilots</th><th class="num">Active 7 d</th><th>Rosters</th><th class="num">Asked</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr class="tap" onclick="S.pAir='${esc(r.a)}';S.pF='';setTab('pilots')"><td class="pn"><span class="who">${esc(airlinePretty(r.a)||r.a)}</span></td>
+      <td class="num">${num(r.n)}</td><td class="num">${num(r.act)}</td>
+      <td>${r.withR?`<span class="tag good">${num(r.withR)} in</span>`:`<span class="tag bad">none</span>`}${r.stuck?` <span class="tag warn">${num(r.stuck)} without</span>`:""}</td>
+      <td class="num">${r.req?`<span class="tag warn">${num(r.req)}</span>`:`<span class="faint">–</span>`}</td></tr>`).join("")}
+  </tbody></table></div>`;
 }
 /* What an error means, in words, for the ones that have been looked at. Matched
    on a piece of the message. A bug not in here says so and says what to do. */
@@ -685,15 +773,21 @@ const BUG_NOTES=[
 function bugNote(msg){ return BUG_NOTES.find(n=>String(msg||"").indexOf(n.m)>=0)||null; }
 function openBugs(){ S.bugOpen=null; setTab("usage"); setTimeout(()=>{ const h=document.getElementById("hBugs"); h&&h.scrollIntoView({behavior:"smooth",block:"start"}); },40); }
 function bugsHtml(){
-  const rows=S.errors||[];
+  /* Most pilots first (12 Dec 2026). A bug that the version most pilots are on has
+     not hit is greyed: "newest" alone could be a version only the owner's phone has. */
+  const rows=(S.errors||[]).slice().sort((a,b)=>(+b.pilots||0)-(+a.pilots||0) || (+b.times||0)-(+a.times||0) || String(b.last_at).localeCompare(String(a.last_at)));
+  const tc={}; (S.pilots||[]).forEach(p=>{ const t=tagNum(p.app_tag); if(t) tc[t]=(tc[t]||0)+1; });
+  const newest=+Object.keys(tc).sort((a,b)=>tc[b]-tc[a]||b-a)[0]||0;      // the version most pilots are on
+  const onNewest=b=>!newest || String(b.versions||"").split(/,\s*/).some(v=>tagNum(v)>=newest);
   if(!rows.length) return `<div class="empty">No errors reported in 14 days.</div>`;
   return `<div class="scroll" style="max-height:520px"><table><thead><tr><th>What went wrong</th><th class="num">Times</th><th class="num">Pilots</th><th>Versions</th><th class="num">Last</th></tr></thead><tbody>
     ${rows.map((b,i)=>{
       const open=S.bugOpen===i, note=bugNote(b.msg);
       // who hit it: from the recent events this page already holds
       const who=[...new Map((S.events||[]).filter(e=>e.kind==="error" && e.data && e.data.msg===b.msg).map(e=>[e.user_id,e])).values()];
-      return `<tr class="bugrow" onclick="S.bugOpen=(S.bugOpen===${i}?null:${i});draw()" style="cursor:pointer" aria-expanded="${open}">
-      <td class="bug"><b>${esc(b.msg)}</b><br><span class="faint" style="font-size:11.5px">on ${esc(String(b.views||"").split(", ").map(v=>SCREEN_NAME[v]||v).join(", "))} · ${open?"hide":"tap for details"} ›</span></td>
+      const old=!onNewest(b);
+      return `<tr class="bugrow${old?" oldbug":""}" onclick="S.bugOpen=(S.bugOpen===${i}?null:${i});draw()" style="cursor:pointer" aria-expanded="${open}">
+      <td class="bug"><b>${esc(b.msg)}</b><br><span class="faint" style="font-size:11.5px">${old?`<b style="font-family:var(--sans,inherit)">not seen on ${esc(vlabel("R"+newest))}, which most pilots have</b> · `:""}on ${esc(String(b.views||"").split(", ").map(v=>SCREEN_NAME[v]||v).join(", "))} · ${open?"hide":"tap for details"} ›</span></td>
       <td class="num">${num(b.times)}</td><td class="num">${+b.pilots?num(b.pilots):`<span class="faint">only you</span>`}</td>
       <td>${String(b.versions||"").split(", ").map(v=>`<span class="tag">${esc(vlabel(v))}</span>`).join(" ")}</td>
       <td class="num muted">${ago(b.last_at)}</td></tr>
@@ -835,9 +929,9 @@ const isNewPilot=p=>Date.now()-(Date.parse(p.joined)||0) < 7*86400000;
 function hasLogbook(p){ return +p.log_entries>0; }
 /* "new in 7 days · show who" sits on Today, the list on Pilots: it has to change tab
    (5 Dec 2026: it only set the filter and stayed on Today, so nothing appeared). */
-function showNewPilots(){ S.pNew=true; S.pLog=false; S.pAir=""; S.q=""; S.pSort="joined"; S.pDir=-1; setTab("pilots");
+function showNewPilots(){ S.pF="new"; S.pAir=""; S.q=""; S.pSort="joined"; S.pDir=-1; setTab("pilots");
   setTimeout(()=>{ const h=document.getElementById("hPil"); h&&h.scrollIntoView({behavior:"smooth",block:"start"}); },40); }
-function showLogbookPilots(){ S.pLog=true; S.pNew=false; S.pAir=""; S.q=""; S.pSort="log"; S.pDir=-1; setTab("pilots");
+function showLogbookPilots(){ S.pF="log"; S.pAir=""; S.q=""; S.pSort="log"; S.pDir=-1; setTab("pilots");
   setTimeout(()=>{ const h=document.getElementById("hPil"); h&&h.scrollIntoView({behavior:"smooth",block:"start"}); },40); }
 function logGroupMsgHtml(){
   if(S.missing.has("admin_messages_list")) return "";
@@ -868,52 +962,67 @@ async function sendLogGroup(){
   draw();
   if(failed.length) alert("Sent to "+sent+". Not sent to:\n"+failed.join("\n"));
 }
+/* Which versions count as current: the newest one, and the one most pilots are on.
+   Anything older is "behind" and is the only version tag with a colour. */
+function currentTags(){
+  const c={}; (S.pilots||[]).forEach(p=>{ const t=tagNum(p.app_tag); if(t) c[t]=(c[t]||0)+1; });
+  const ks=Object.keys(c).map(Number); if(!ks.length) return new Set();
+  const newest=Math.max(...ks), common=ks.sort((a,b)=>c[b]-c[a]||b-a)[0];
+  return new Set([newest, common]);
+}
+const isBehind=(p,cur)=>{ const t=tagNum(p.app_tag); return !!t && !cur.has(t) && t<Math.max(...cur); };
+const isOnline=p=>(S.online||[]).some(o=>o.user_id===p.id && live(o));
+/* The quick filters (12 Dec 2026): one tap answers the usual questions. */
+const P_FILTERS=[["","Everyone",()=>true],["online","Online now",p=>isOnline(p)],["new","New this week",p=>isNewPilot(p)],
+  ["stuck","No roster yet",p=>!+p.months],["idle","Not seen in 14 days",p=>sinceDays(p.last_seen)>14],["old","Old version",p=>isBehind(p,currentTags())],["log","Logbook",p=>hasLogbook(p)]];
 function pilotRows(){
-  const q=S.q.toLowerCase(), air=S.pAir||"";
-  const rows=(S.pilots||[]).filter(p=>(!air || p.airline===air) && (!S.pNew || isNewPilot(p)) && (!S.pLog || hasLogbook(p)) && (!q || [p.pilot,p.staff,p.airline,p.rank].join(" ").toLowerCase().indexOf(q)>=0))
-    .map(p=>Object.assign({}, p, {_imp:lastImportOf(p.id), _on:(S.online||[]).some(o=>o.user_id===p.id && live(o))}));
+  const q=S.q.toLowerCase(), air=S.pAir||"", F=(P_FILTERS.find(f=>f[0]===(S.pF||""))||P_FILTERS[0])[2], cur=currentTags();
+  const rows=(S.pilots||[]).filter(p=>(!air || p.airline===air) && (S.pF!=="old" ? F(p) : isBehind(p,cur)) && (!q || [p.pilot,p.staff,p.airline,p.rank].join(" ").toLowerCase().indexOf(q)>=0))
+    .map(p=>Object.assign({}, p, {_imp:lastImportOf(p.id), _on:isOnline(p)}));
   const k=S.pSort||"joined", dir=S.pDir===1?1:-1;   // newest joiner first; Activity says who is using it
   const val={name:p=>String(p.pilot||"").toLowerCase(), seen:p=>Date.parse(p.last_seen)||0, joined:p=>Date.parse(p.joined)||0, ver:p=>tagNum(p.app_tag),
     months:p=>+p.months||0, imp:p=>p._imp?Date.parse(p._imp.at)||0:0, log:p=>+p.log_entries||0, err:p=>+p.errors_7d||0}[k]||(p=>0);
   return rows.sort((a,b)=>{ const x=val(a), y=val(b); return (x<y?-1:x>y?1:0)*(k==="name"?-dir:dir); });
 }
+function pChip(k){ S.pF=(S.pF===k?"":k); if(S.pF==="new"){S.pSort="joined";S.pDir=-1;} if(S.pF==="log"){S.pSort="log";S.pDir=-1;} if(S.pF==="idle"){S.pSort="seen";S.pDir=1;} draw(); }
 function pilotsHtml(){
   const counts={}; (S.pilots||[]).forEach(p=>{ counts[p.airline]=(counts[p.airline]||0)+1; });
   const airs=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]||a.localeCompare(b));
-  return `<div class="filters">
-    <select aria-label="Airline" onchange="S.pAir=this.value;drawPilotsOnly()">
+  const inAir=(S.pilots||[]).filter(p=>!S.pAir || p.airline===S.pAir), cur=currentTags();
+  return `<div class="chips" role="group" aria-label="Show">${P_FILTERS.map(([k,l,f])=>{ const n=k==="old"?inAir.filter(p=>isBehind(p,cur)).length:inAir.filter(f).length;
+      return `<button class="chip${(S.pF||"")===k?" on":""}" aria-pressed="${(S.pF||"")===k}" onclick="pChip('${k}')"${k&&!n&&(S.pF||"")!==k?" disabled":""}>${l}<b>${num(n)}</b></button>`; }).join("")}</div>
+  <div class="filters">
+    <select aria-label="Airline" onchange="S.pAir=this.value;draw()">
       <option value="">All airlines · ${num((S.pilots||[]).length)}</option>
       ${airs.map(a=>`<option value="${esc(a)}"${S.pAir===a?" selected":""}>${esc(a)} · ${num(counts[a])}</option>`).join("")}</select>
     <input type="search" placeholder="Name, staff number, rank" value="${esc(S.q)}" oninput="S.q=this.value;drawPilotsOnly()" aria-label="Find a pilot" style="flex:1;min-width:140px">
-    ${(()=>{ const n=(S.pilots||[]).filter(isNewPilot).length;
-      return `<button class="btn sm${S.pNew?" primary":""}" onclick="S.pNew=!S.pNew;if(S.pNew){S.pSort='joined';S.pDir=-1;}draw()" aria-pressed="${!!S.pNew}">New this week · ${num(n)}</button>`; })()}
-    <button class="btn sm${S.pLog?" primary":""}" onclick="S.pLog=!S.pLog;if(S.pLog){S.pSort='log';S.pDir=-1;}draw()" aria-pressed="${!!S.pLog}">Logbook · ${num((S.pilots||[]).filter(hasLogbook).length)}</button>
   </div>
-  ${S.pLog?logGroupMsgHtml():""}
+  ${S.pF==="log"?logGroupMsgHtml():""}
   <div id="pilotsT">${pilotsTable(pilotRows())}</div>`;
 }
 function pSortBy(k){ if(S.pSort===k) S.pDir=S.pDir===1?-1:1; else { S.pSort=k; S.pDir=-1; } drawPilotsOnly(); }
 function pilotsTable(rows){
   if(!rows.length) return `<div class="empty">No pilots match.</div>`;
-  const newest=Math.max(0,...(S.pilots||[]).map(p=>tagNum(p.app_tag)));
+  const cur=currentTags();
   const th=(k,l,cls)=>`<th class="${cls||""}"><button class="sortb${S.pSort===k?" on":""}" onclick="pSortBy('${k}')">${l}${S.pSort===k?(S.pDir===1?" ↑":" ↓"):""}</button></th>`;
-  return `<div class="scroll pl" style="max-height:68vh"><table class="compact"><thead><tr>
+  /* ONE LINE A PILOT (12 Dec 2026): about 25 to a screen instead of 11. */
+  return `<div class="scroll pl" style="max-height:68vh"><table class="compact pl1"><thead><tr>
       ${th("name","Pilot")}${th("joined","Joined","num")}${th("seen","Last seen","num")}${th("ver","Version")}${th("months","Months","num")}${th("imp","Last import")}${th("log","Logbook","num")}${th("err","Errors","num")}
     </tr></thead><tbody>
     ${rows.slice(0,800).map(p=>{ const im=p._imp;
       return `<tr class="tap" onclick="openPilot('${esc(p.id)}')">
-      <td><span class="who">${esc(p.pilot)}</span>${isNewPilot(p)?` <span class="tag good">new</span>`:""}<br><span class="faint">${esc(p.airline)}${p.rank?" · "+esc(RK_SHORT(p.rank)):""}${p.staff?" · #"+esc(p.staff):""}</span></td>
+      <td class="pn" title="${esc(p.pilot)} · ${esc(p.airline)}"><span class="who">${esc(p.pilot)}</span>${isNewPilot(p)?` <span class="tag good">new</span>`:""} <span class="faint">${esc(p.airline)}${p.rank?" · "+esc(RK_SHORT(p.rank)):""}${p.staff?" · #"+esc(p.staff):""}</span></td>
       <td class="num muted">${ago(p.joined)}</td>
       <td class="num">${p._on?`<span class="dot on" title="in the app now"></span> now`:ago(p.last_seen)}</td>
-      <td><span class="tag${tagNum(p.app_tag) && tagNum(p.app_tag)<newest?" warn":""}">${esc(vlabel(p.app_tag))}</span></td>
+      <td><span class="tag${isBehind(p,cur)?" warn":""}"${isBehind(p,cur)?` title="Behind: most pilots are on ${esc(vlabel("R"+[...cur].sort((a,b)=>b-a)[1===cur.size?0:1]))} or newer"`:""}>${esc(vlabel(p.app_tag))}</span></td>
       <td class="num">${+p.months?num(p.months):`<span class="tag warn">none</span>`}</td>
       <td>${im?`<a href="#" onclick="event.stopPropagation();openImport(${im.report_id?+im.report_id:"null"},'${esc(im.user_id)}','${esc(im.month||"")}');return false">${esc(im.month||"?")}</a>
           ${+im.blank_days?`<span class="tag warn">${num(im.blank_days)} unread</span>`:""}${+im.unknown?`<span class="tag bad" title="Open the pilot: the codes are listed at the top">${num(im.unknown)} unknown</span>`:""}${!+im.blank_days&&!+im.unknown?`<span class="tag good">clean</span>`:""}
-          <br><span class="faint">${num(im.duties_out)} duties · ${ago(im.at)}</span>`:`<span class="faint">–</span>`}</td>
-      <td class="num">${+p.log_entries?`<span class="tag good">yes</span><br><span class="faint">${num(p.log_entries)}</span>`:`<span class="faint">no</span>`}</td>
+          <span class="faint">· ${num(im.duties_out)} duties · ${ago(im.at)}</span>`:`<span class="faint">–</span>`}</td>
+      <td class="num">${+p.log_entries?`<span class="tag good">${num(p.log_entries)}</span>`:`<span class="faint">no</span>`}</td>
       <td class="num">${+p.errors_7d?`<span class="tag bad">${num(p.errors_7d)}</span>`:"–"}</td></tr>`; }).join("")}
   </tbody></table></div>
-  <div class="faint" style="font-size:12px;margin-top:8px">${num(rows.length)} shown${S.pAir?" at "+esc(S.pAir):""} · errors are the last 7 days</div>`;
+  <div class="faint" style="font-size:12px;margin-top:8px">${num(rows.length)} shown${S.pAir?" at "+esc(S.pAir):""}${S.pF?" · "+esc((P_FILTERS.find(f=>f[0]===S.pF)||["",""])[1]):""} · errors are the last 7 days · a yellow version is behind</div>`;
 }
 function drawPilotsOnly(){
   const el=document.getElementById("pilotsT"); if(el) el.innerHTML=pilotsTable(pilotRows());
@@ -1861,7 +1970,7 @@ document.addEventListener("keydown", e=>{ if(e.key!=="Escape") return;
 const TABS=[["today","Today"],["pilots","Pilots"],["rosters","Rosters & codes"],["messages","Messages"],["requests","Requests"],["logbook","Logbooks"],["family","Family"],["usage","Bugs & usage"],["walk","Walk the app"]];
 function tabCount(k){
   try{
-    if(k==="today") return needList().length;
+    if(k==="today"){ const d=needDone(); return new Set(needList().filter(n=>!d.has(needKey(n))).map(n=>n.g||n.t)).size; }
     if(k==="pilots") return gapTodo().length;
     if(k==="rosters") return (S.codes||[]).length + (S.sugg||[]).length + (S.hotels||[]).filter(h=>h.status==="pending").length;
     if(k==="requests") return (S.requests||[]).filter(r=>r.status==="new").length + (S.lbhelp||[]).filter(h=>h.status==="new").length;
