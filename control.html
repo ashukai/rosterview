@@ -625,6 +625,7 @@ function kpiHtml(){
       title="Show who"><b>${s.signups_7d==null?"–":num(s.signups_7d)}</b><span>new in 7 days · show who ›</span>${w.sign?dlHtml(w.sign[0],w.sign[1],"the week before"):""}</button>
     ${k(s.never_imported,"never imported a roster", (+s.never_imported? "":""), (+s.never_imported?"warn":""))}
     <button class="kpi tapk ${+s.errors_24h?"bad":""}" onclick="openBugs()" title="See what went wrong"><b>${s.errors_24h==null?"–":num(s.errors_24h)}</b><span>${+s.errors_24h?`<i class="dot bad"></i>`:""}errors in 24 h · ${num(s.error_pilots_24h)} pilot${+s.error_pilots_24h===1?"":"s"} · see ›</span>${w.err?dlHtml(w.err[0],w.err[1],"yesterday",true):""}</button>
+    ${S.foundersOk?`<button class="kpi tapk" onclick="showFounders()" title="Show who"><b>${num(S.founders?S.founders.size:0)}</b><span>★ founder pilots · free for life · show who ›</span></button>`:""}
     <button class="kpi tapk" onclick="showLogbookPilots()" title="Show who"><b>${s.logbooks==null?"–":num(s.logbooks)}</b><span>logbooks · ${num(s.logbook_entries)} entries · show who ›</span></button>
   </div>`;
 }
@@ -931,6 +932,8 @@ const isNewPilot=p=>Date.now()-(Date.parse(p.joined)||0) < 7*86400000;
 function hasLogbook(p){ return +p.log_entries>0; }
 /* "new in 7 days · show who" sits on Today, the list on Pilots: it has to change tab
    (5 Dec 2026: it only set the filter and stayed on Today, so nothing appeared). */
+/* Founders on Today (Alen, 12 Dec 2026): how many have been given free-for-life. Needs SQL 65. */
+function showFounders(){ S.pF="founder"; S.pAir=""; S.q=""; S.pSort="joined"; S.pDir=-1; setTab("pilots"); }
 function showNewPilots(){ S.pF="new"; S.pAir=""; S.q=""; S.pSort="joined"; S.pDir=-1; setTab("pilots");
   setTimeout(()=>{ const h=document.getElementById("hPil"); h&&h.scrollIntoView({behavior:"smooth",block:"start"}); },40); }
 function showLogbookPilots(){ S.pF="log"; S.pAir=""; S.q=""; S.pSort="log"; S.pDir=-1; setTab("pilots");
@@ -975,7 +978,7 @@ function currentTags(){
 const isBehind=(p,cur)=>{ const t=tagNum(p.app_tag); return !!t && !cur.has(t) && t<Math.max(...cur); };
 const isOnline=p=>(S.online||[]).some(o=>o.user_id===p.id && live(o));
 /* The quick filters (12 Dec 2026): one tap answers the usual questions. */
-const P_FILTERS=[["","Everyone",()=>true],["online","Online now",p=>isOnline(p)],["new","New this week",p=>isNewPilot(p)],
+const P_FILTERS=[["","Everyone",()=>true],["online","Online now",p=>isOnline(p)],["new","New this week",p=>isNewPilot(p)],["founder","★ Founders",p=>isFounder(p.id)],
   ["stuck","No roster yet",p=>!+p.months],["idle","Not seen in 14 days",p=>sinceDays(p.last_seen)>14],["old","Old version",p=>isBehind(p,currentTags())],["log","Logbook",p=>hasLogbook(p)]];
 function pilotRows(){
   const q=S.q.toLowerCase(), air=S.pAir||"", F=(P_FILTERS.find(f=>f[0]===(S.pF||""))||P_FILTERS[0])[2], cur=currentTags();
