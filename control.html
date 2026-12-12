@@ -824,7 +824,7 @@ function logbooksHtml(){
     <td class="num"><b>${l.minutes!=null?hm(l.minutes):"–"}</b></td><td class="num">${l.entries!=null?num(l.entries):"–"}</td>
     <td><span class="tag ${st[1]}">${st[0]}</span>${l.switched_on===true?`<br><span class="faint">switched on by them</span>`:l.switched_on===false?`<br><span class="faint">switched off by them</span>`:""}</td>
     <td>${+l.imports?`${esc(l.import_format||"a file")}${l.import_added!=null?`<br><span class="faint">${num(l.import_added)} added${l.import_rows!=null?" of "+num(l.import_rows):""} · ${ago(l.last_import)}${+l.imports>1?" · "+num(l.imports)+" imports":""}</span>`:`<br><span class="faint">${ago(l.last_import)}</span>`}`:`<span class="faint">${l.setup_at?"set up, no file":"no file"}</span>`}
-      ${+l.failed?`<br><span class="tag bad" title="${esc(l.fail_reason||"")}">${num(l.failed)} failed</span> <span class="faint">${esc(l.fail_reason||"")}</span>`:""}</td>
+      ${+l.failed?`<br><span class="tag bad" title="${esc(l.fail_reason||"")}">${num(l.failed)} failed</span> <span class="faint">${esc(l.fail_reason||"")}</span>`:""}${lbDlvHtml(l.id)}</td>
     <td class="num">${+l.saved_30d?num(l.saved_30d):"–"}</td><td class="num">${+l.opened_30d?num(l.opened_30d):"–"}</td>
     <td class="num muted">${l.last_opened?ago(l.last_opened):"–"}</td><td class="num muted">${l.backed_up?ago(l.backed_up):`<span class="tag warn">none</span>`}</td></tr>`; }).join("")}</tbody></table></div>
   <div class="faint" style="font-size:12px;margin-top:8px">Hours are each pilot's own total in the app at their last backup. What they did is known from when their app began sending it.</div>`;
@@ -1491,6 +1491,12 @@ function lbhelpHtml(){
    The file is the one make-logbook.sh writes from the pilot's own file with the
    app's importer. Their app adds it on its next open, add-only: nothing already in
    their logbook is changed or removed, and they can take it out again in one tap. */
+/* The same, on the Logbooks tab: a logbook we put in for this pilot, and where it is. */
+function lbDlvHtml(uid){
+  const d=(S.dlv||[]).find(x=>x.user_id===uid && x.status!=="cancelled"); if(!d) return "";
+  const h=Math.round(+d.block_min||0), cls={waiting:"warn", added:"good", undone:"bad"}[d.status]||"";
+  return `<br><span class="tag ${cls}">We put one in: ${esc(DLV_WORD[d.status]||d.status)}</span> <span class="faint">${num(+d.n||0)} entries · ${num(Math.floor(h/60))}:${String(h%60).padStart(2,"0")} · sent ${ago(d.created_at)}${d.done_at&&d.status!=="waiting"?" · "+ago(d.done_at):""}</span>`;
+}
 const DLV_WORD={waiting:"waiting for their next open", added:"in their logbook", undone:"they took it out", cancelled:"replaced"};
 function dlvLine(uid){
   const d=(S.dlv||[]).find(x=>x.user_id===uid); if(!d) return "";
