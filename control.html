@@ -503,7 +503,7 @@ function draw(){
     ${tabsHtml()}
     ${S.err?`<div class="card" style="margin-bottom:14px;border-color:var(--bad)"><b>Couldn't load:</b> ${esc(S.err)}</div>`:""}
     ${S.missing.size?`<div class="card" style="margin-bottom:14px"><b>Some panels need the database updated.</b>
-      <span class="muted">Run the newest SQL part in Supabase (part 57 for Logbooks, Family and Slow screens), then reload. Missing: ${esc([...S.missing].join(", "))}</span></div>`:""}
+      <span class="muted">${esc(sqlPartsNeeded())}</span></div>`:""}
     <div class="grid">
       ${S.tab==="today"?`
       <section class="card c5" aria-labelledby="hKpi"><h2 id="hKpi">Right now</h2><div class="cap">${S.loadedAt?"Updated "+hhmm(S.loadedAt):""}${DEMO?" · made-up data":""}</div>${kpiHtml()}</section>
@@ -1644,6 +1644,16 @@ async function setPilotLogbook(id, on){
   catch(e){ alert(/admin_pilot_flag_set|PGRST202|does not exist/.test(e.message) ? "Run SQL part 42 first." : e.message); }
 }
 
+/* Which SQL part makes each missing piece (Alen, 14 Dec 2026: the banner said part
+   57 for everything while the missing function was part 66's). Made from
+   rosterview-app/sql: the newest part that defines each function. */
+const SQL_PART_OF={"admin_airline_request_set": 37, "admin_airline_requests": 37, "admin_airlines": 18, "admin_auto_list": 49, "admin_auto_set": 49, "admin_code_delete": 39, "admin_code_set": 39, "admin_code_suggestion_set": 43, "admin_code_suggestions": 43, "admin_codes_seen": 46, "admin_cr_codes": 39, "admin_cr_daily": 58, "admin_cr_departed": 51, "admin_cr_errors": 58, "admin_cr_events": 58, "admin_cr_family": 58, "admin_cr_funnel": 58, "admin_cr_imports": 39, "admin_cr_logbooks": 58, "admin_cr_online": 58, "admin_cr_pilot": 38, "admin_cr_pilots": 38, "admin_cr_screens": 58, "admin_cr_slow": 58, "admin_cr_summary": 58, "admin_delete_pilot": 51, "admin_founders": 65, "admin_hotel_decide": 46, "admin_hotel_delete": 46, "admin_hotels": 46, "admin_logbook_deliver": 64, "admin_logbook_deliveries": 64, "admin_logbook_help": 40, "admin_logbook_help_set": 40, "admin_logbook_turned_on": 66, "admin_message_delete": 48, "admin_message_send": 48, "admin_messages_list": 49, "admin_pages_for": 23, "admin_pilot_flag_set": 63, "admin_pilot_flags": 42, "admin_profile_gaps": 50, "admin_profile_nudge": 50, "admin_report": 25, "admin_roster": 23, "admin_set_airline": 27, "hotel_share": 46, "is_admin": 18};
+function sqlPartsNeeded(){
+  const miss=[...(S.missing||[])], parts=[...new Set(miss.map(f=>SQL_PART_OF[f]).filter(Boolean))].sort((a,b)=>a-b);
+  const other=miss.filter(f=>!SQL_PART_OF[f]);
+  return (parts.length?"Run SQL part"+(parts.length>1?"s ":" ")+parts.join(", ")+" in Supabase (rosterview-app/sql/to-run), then reload.":"Run the newest SQL part in Supabase, then reload.")
+    +" Missing: "+miss.join(", ")+(other.length&&parts.length?" (not found in our SQL files: "+other.join(", ")+")":"");
+}
 /* What the pilot actually has (Alen, 14 Dec 2026: "people turn on logbook, but in
    control panel still shows Off"). Three ways in: you turned it on here (a flag),
    they switched it on in Profile (their latest logbook_self event), or there are
