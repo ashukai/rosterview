@@ -13,6 +13,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system
 .top{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:16px 22px 0}
 .top h1{font-size:20px;margin:0}
 .top .made{color:var(--muted);font-size:13px}
+.top .made .vtag{display:inline-block;padding:2px 8px;border-radius:999px;background:#d98a00;color:#fff;font-weight:800;margin-right:4px}
 .main{display:flex;gap:28px;padding:16px 22px 28px;align-items:flex-start;justify-content:center}
 .phone{position:relative;flex:none;border-radius:44px;background:#000;padding:10px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
 .phone .scr{position:relative;height:calc(min(84vh,820px) - 20px);aspect-ratio:393/852;border-radius:36px;overflow:hidden;background:#fff;cursor:pointer}
@@ -110,7 +111,10 @@ $("copy").onclick=async()=>{
 window.addEventListener("resize",()=>show(i));
 fetch("walk.json?"+Date.now()).then(r=>r.json()).then(w=>{
   W=w; const d=new Date(w.made);
-  $("made").textContent=`Made ${d.toLocaleString(undefined,{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})} from the app file ${w.tag?w.tag+" + changes, ":""}${w.app} · ${w.frames.length} screens`;
+  $("made").innerHTML=`<b class="vtag">${w.tag||"?"}</b> stamp ${w.app.slice(0,8)} · made ${d.toLocaleString(undefined,{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})} · ${w.frames.length} screens<span id="vEvery"></span>`;
+  // Which version everyone has, so it's clear whether the walk shows something not out yet (13 Dec 2026)
+  fetch("../version.json?"+Date.now()).then(r=>r.ok?r.json():null).then(v=>{ if(!v||!v.everyone) return;
+    $("vEvery").textContent = v.everyone===w.tag ? " · everyone has this" : ` · everyone has ${v.everyone}, this is not out yet`; }).catch(()=>{});
   $("dots").innerHTML=w.frames.map(f=>`<i class="${f.auto?"a":""}" title="${f.title.replace(/"/g,"&quot;")}"></i>`).join("");
   [...$("dots").children].forEach((d,j)=>d.onclick=()=>show(j));
   const cs=[...new Set(w.frames.map(f=>f.chapter))];
