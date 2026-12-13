@@ -1586,9 +1586,16 @@ async function saveLbh(id){
 
 /* ---------- airline requests ---------- */
 const REQ_WORD={new:"New", working:"Working on it", need:"Waiting on pilot", ready:"Ready", closed:"Closed"};
+/* Done ones out of the way (Alen, 14 Dec 2026: "under airline request i cant clean
+   out the ones i dealt with"). Ready and Closed are done; the pilot still sees your
+   reply in the app. */
+const REQ_DONE=s=>s==="ready"||s==="closed";
 function requestsHtml(){
-  const rows=S.requests||[]; if(!rows.length) return `<div class="empty">No airline requests.</div>`;
-  return `<div class="scroll" style="max-height:520px"><table><thead><tr><th>Airline</th><th>Pilot</th><th>Roster page</th><th>Files</th><th>Status and reply</th></tr></thead><tbody>
+  const all=S.requests||[]; if(!all.length) return `<div class="empty">No airline requests.</div>`;
+  const done=all.filter(r=>REQ_DONE(r.status)), rows=S.reqShowDone ? all : all.filter(r=>!REQ_DONE(r.status));
+  const chip=done.length?`<div class="row-form" style="margin-bottom:10px"><button class="btn sm" onclick="S.reqShowDone=!S.reqShowDone;draw()">${S.reqShowDone?"Hide the "+num(done.length)+" done":"Show "+num(done.length)+" done"}</button></div>`:"";
+  if(!rows.length) return chip+`<div class="empty">Nothing open. Every request is done.</div>`;
+  return chip+`<div class="scroll" style="max-height:520px"><table><thead><tr><th>Airline</th><th>Pilot</th><th>Roster page</th><th>Files</th><th>Status and reply</th></tr></thead><tbody>
     ${rows.map(r=>{ const files=S.reqFiles[r.id];
       return `<tr><td><b>${esc(r.airline)}</b><br><span class="faint">${esc(r.crew_system||"")}</span></td>
       <td><span class="who" style="cursor:pointer" onclick="openPilot('${esc(r.user_id)}')">${esc(r.pilot)}</span><br><span class="faint">${esc(r.email||"")}</span>
@@ -1600,7 +1607,8 @@ function requestsHtml(){
           <select id="rqS_${esc(r.id)}" aria-label="Status">${Object.keys(REQ_WORD).map(k=>`<option value="${k}"${r.status===k?" selected":""}>${REQ_WORD[k]}</option>`).join("")}</select>
           <span class="faint">${ago(r.updated_at)}</span></div>
         <div class="row-form"><textarea id="rqR_${esc(r.id)}" placeholder="Reply — the pilot reads this in the app">${esc(r.reply||"")}</textarea></div>
-        <div class="row-form"><button class="btn sm primary" onclick="saveRequest('${esc(r.id)}')">Save</button></div></td></tr>`; }).join("")}
+        <div class="row-form"><button class="btn sm primary" onclick="saveRequest('${esc(r.id)}')">Save</button>
+          ${REQ_DONE(r.status)?"":`<button class="btn sm" onclick="doneRequest('${esc(r.id)}')">Done</button>`}</div></td></tr>`; }).join("")}
   </tbody></table></div>`;
 }
 async function loadSamples(id){
@@ -1613,6 +1621,10 @@ async function openSample(id){
   try{ const r=(await rest("airline_samples?select=name,data&id=eq."+(+id)))[0]; if(!r||!r.data) return;
     const a=document.createElement("a"); a.href=r.data; a.download=r.name||"sample"; a.target="_blank"; document.body.appendChild(a); a.click(); a.remove(); }
   catch(e){ alert(e.message); }
+}
+async function doneRequest(id){
+  const sel=document.getElementById("rqS_"+id), st=sel && sel.value==="ready" ? "ready" : "closed";
+  if(sel) sel.value=st; return saveRequest(id);
 }
 async function saveRequest(id){
   const st=(document.getElementById("rqS_"+id)||{}).value, rp=((document.getElementById("rqR_"+id)||{}).value||"").trim();
