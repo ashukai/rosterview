@@ -1,10 +1,10 @@
 {
- "everyone": "R215",
- "everyone_at": "2026-12-13",
+ "everyone": "R216",
+ "everyone_at": "2026-12-14",
  "store": "1.0.7 (65) live",
  "testflight": "1.0.8 (68)",
- "next": "R215",
- "next_stamp": "abc23002",
+ "next": "R216",
+ "next_stamp": "c2a31a08",
  "next_tested": true,
- "updated": "2026-12-13T05:30:43+00:00"
+ "updated": "2026-12-13T18:53:04+00:00"
 }
