@@ -447,7 +447,7 @@ const S={tab:(()=>{ try{ const t=localStorage.getItem("cr_tab"); return ["today"
          missing:new Set(), view:"", kind:"", q:"", chart:"active", loadedAt:0, err:"", pilot:null, timer:null};
 
 async function load(){
-  if(DEMO){ demoData(); S.foundersOk=true; S.founders=S.founders||new Set(); draw(); return; }
+  if(DEMO){ demoData(); S.foundersOk=true; S.founders=S.founders||new Set(); S.logOnOk=true; S.logOn=S.logOn||new Set((S.pilots||[]).filter(p=>!hasLogbook(p)).slice(0,2).map(p=>p.id)); draw(); return; }
   try{
     const [codes,named,imports,airlines]=await Promise.all([tryRpc("admin_cr_codes",{},[]), tryRest("airline_codes?select=*&order=airline,code",[],"airline_codes"),
       tryRpc("admin_cr_imports",{p_limit:1000},[]), tryRpc("admin_airlines",{},[])]);
@@ -455,6 +455,7 @@ async function load(){
     S.lbhelp=await tryRpc("admin_logbook_help",{},[]) || [];
     S.dlv=await tryRpc("admin_logbook_deliveries",{},[]) || [];
     S.founders=new Set(((await tryRpc("admin_founders",{},null))||[]).map(f=>f.user_id)); S.foundersOk=!S.missing.has("admin_founders");
+    S.logOn=new Set(((await tryRpc("admin_logbook_turned_on",{},null))||[]).map(f=>f.user_id)); S.logOnOk=!S.missing.has("admin_logbook_turned_on");
     S.sugg=await tryRpc("admin_code_suggestions",{},[]) || [];
     S.hotels=await tryRpc("admin_hotels",{},[]) || [];
     S.msgs=await tryRpc("admin_messages_list",{},[]) || [];
@@ -952,31 +953,40 @@ function showNewPilots(){ S.pF="new"; S.pAir=""; S.q=""; S.pSort="joined"; S.pDi
   setTimeout(()=>{ const h=document.getElementById("hPil"); h&&h.scrollIntoView({behavior:"smooth",block:"start"}); },40); }
 function showLogbookPilots(){ S.pF="log"; S.pAir=""; S.q=""; S.pSort="log"; S.pDir=-1; setTab("pilots");
   setTimeout(()=>{ const h=document.getElementById("hPil"); h&&h.scrollIntoView({behavior:"smooth",block:"start"}); },40); }
-function logGroupMsgHtml(){
+/* LOGBOOK ON, NOTHING IN IT (Alen, 13 Dec 2026: "can we send a notification to people
+   who turned on logbook but nothing is imported?"). Turned it on in Profile, or opened
+   the Logbook tab (SQL 66), and 0 entries. Same message box as the logbook group. */
+function logOnEmpty(p){ return !!(S.logOn && S.logOn.has(p.id)) && !hasLogbook(p); }
+const LOG_GROUPS={ log:{f:p=>hasLogbook(p), who:"logbook pilot", ph:"Hey guys, let me know if you need anything for importing your logbook…"},
+  logempty:{draft:true, f:p=>logOnEmpty(p), who:"pilot with the logbook on and nothing in it", whos:"pilots with the logbook on and nothing in it",
+    ph:"Your logbook is switched on but still empty. Logbook → the gear → Import an old logbook shows where LogTen, mccPILOTLOG, ForeFlight and others keep their file. Or send me the file and I'll put it in for you."} };
+function logGroupMsgHtml(g){
+  g=g||"log"; const G=LOG_GROUPS[g];
   if(S.missing.has("admin_messages_list")) return "";
-  const ps=(S.pilots||[]).filter(hasLogbook);
+  const ps=(S.pilots||[]).filter(G.f);
   if(!ps.length) return "";
-  const f=S.msgForm.log||{};
-  return `<div class="msgc grp"><b>Message the ${num(ps.length)} logbook pilot${ps.length===1?"":"s"}</b>
+  const f=S.msgForm[g]||{}, who=ps.length===1?G.who:(G.whos||G.who+"s");
+  return `<div class="msgc grp"><b>Message the ${num(ps.length)} ${who}</b>
     <span class="faint" style="font-size:12.5px"> · ${esc(ps.map(p=>p.pilot).join(", "))}</span>
-    <input id="msgT_log" placeholder="Title (optional)" maxlength="80" value="${esc(f.title||"")}" oninput="(S.msgForm.log=S.msgForm.log||{}).title=this.value" style="width:100%;margin:8px 0 6px">
-    <textarea id="msgB_log" placeholder="Hey guys, let me know if you need anything for importing your logbook…" maxlength="2000" oninput="(S.msgForm.log=S.msgForm.log||{}).body=this.value" style="width:100%;min-height:80px">${esc(f.body||"")}</textarea>
-    <div class="row-form" style="margin:6px 0 4px"><button class="btn sm primary" onclick="sendLogGroup()">Send to all ${num(ps.length)}</button>
+    <input id="msgT_${g}" placeholder="Title (optional)" maxlength="80" value="${esc(f.title||"")}" oninput="(S.msgForm.${g}=S.msgForm.${g}||{}).title=this.value" style="width:100%;margin:8px 0 6px">
+    <textarea id="msgB_${g}" placeholder="${esc(G.ph)}" maxlength="2000" oninput="(S.msgForm.${g}=S.msgForm.${g}||{}).body=this.value" style="width:100%;min-height:80px">${esc(f.body!=null?f.body:(G.draft?G.ph:""))}</textarea>
+    <div class="row-form" style="margin:6px 0 4px"><button class="btn sm primary" onclick="sendLogGroup('${g}')">Send to all ${num(ps.length)}</button>
       <span class="faint" style="font-size:12px">Each gets it in their app the next time they open it, and can reply. Replies show under Messages.</span></div></div>`;
 }
-async function sendLogGroup(){
-  const ps=(S.pilots||[]).filter(hasLogbook);
-  const t=((document.getElementById("msgT_log")||{}).value||"").trim(), b=((document.getElementById("msgB_log")||{}).value||"").trim();
+async function sendLogGroup(g){
+  g=g||"log"; const G=LOG_GROUPS[g];
+  const ps=(S.pilots||[]).filter(G.f);
+  const t=((document.getElementById("msgT_"+g)||{}).value||"").trim(), b=((document.getElementById("msgB_"+g)||{}).value||"").trim();
   if(!b){ alert("Write the message first."); return; }
   if(!ps.length) return;
-  if(!confirm("Send to "+ps.length+" logbook pilot"+(ps.length===1?"":"s")+" ("+ps.map(p=>p.pilot).join(", ")+")?\n\n"+(t?t+"\n":"")+b)) return;
+  if(!confirm("Send to "+ps.length+" "+(ps.length===1?G.who:(G.whos||G.who+"s"))+" ("+ps.map(p=>p.pilot).join(", ")+")?\n\n"+(t?t+"\n":"")+b)) return;
   let sent=0; const failed=[];
   for(const p of ps){
     if(DEMO){ S.msgs.unshift({id:Date.now()+sent, to_label:p.pilot, to_user:p.id, title:t, body:b, created_at:new Date().toISOString(), reads:0, replies:[]}); sent++; continue; }
     try{ await rpc("admin_message_send",{p_to:p.id, p_airline:null, p_all:false, p_title:t, p_body:b}); sent++; }
     catch(e){ failed.push(p.pilot+": "+e.message); }
   }
-  S.msgForm.log={};
+  S.msgForm[g]={};
   if(!DEMO) S.msgs=await tryRpc("admin_messages_list",{},[])||[];
   draw();
   if(failed.length) alert("Sent to "+sent+". Not sent to:\n"+failed.join("\n"));
@@ -993,7 +1003,8 @@ const isBehind=(p,cur)=>{ const t=tagNum(p.app_tag); return !!t && !cur.has(t) &
 const isOnline=p=>(S.online||[]).some(o=>o.user_id===p.id && live(o));
 /* The quick filters (12 Dec 2026): one tap answers the usual questions. */
 const P_FILTERS=[["","Everyone",()=>true],["online","Online now",p=>isOnline(p)],["new","New this week",p=>isNewPilot(p)],["founder","★ Founders",p=>isFounder(p.id)],
-  ["stuck","No roster yet",p=>!+p.months],["idle","Not seen in 14 days",p=>sinceDays(p.last_seen)>14],["old","Old version",p=>isBehind(p,currentTags())],["log","Logbook",p=>hasLogbook(p)]];
+  ["stuck","No roster yet",p=>!+p.months],["idle","Not seen in 14 days",p=>sinceDays(p.last_seen)>14],["old","Old version",p=>isBehind(p,currentTags())],["log","Logbook",p=>hasLogbook(p)],
+  ["logempty","Logbook on, empty",p=>logOnEmpty(p)]];
 function pilotRows(){
   const q=S.q.toLowerCase(), air=S.pAir||"", F=(P_FILTERS.find(f=>f[0]===(S.pF||""))||P_FILTERS[0])[2], cur=currentTags();
   const rows=(S.pilots||[]).filter(p=>(!air || p.airline===air) && (S.pF!=="old" ? F(p) : isBehind(p,cur)) && (!q || [p.pilot,p.staff,p.airline,p.rank].join(" ").toLowerCase().indexOf(q)>=0))
@@ -1016,7 +1027,7 @@ function pilotsHtml(){
       ${airs.map(a=>`<option value="${esc(a)}"${S.pAir===a?" selected":""}>${esc(a)} · ${num(counts[a])}</option>`).join("")}</select>
     <input type="search" placeholder="Name, staff number, rank" value="${esc(S.q)}" oninput="S.q=this.value;drawPilotsOnly()" aria-label="Find a pilot" style="flex:1;min-width:140px">
   </div>
-  ${S.pF==="log"?logGroupMsgHtml():""}
+  ${S.pF==="log"?logGroupMsgHtml("log"):S.pF==="logempty"?(S.logOnOk?logGroupMsgHtml("logempty"):`<div class="empty" style="margin-bottom:12px">Run SQL part 66 in Supabase, then reload.</div>`):""}
   <div id="pilotsT">${pilotsTable(pilotRows())}</div>`;
 }
 function pSortBy(k){ if(S.pSort===k) S.pDir=S.pDir===1?-1:1; else { S.pSort=k; S.pDir=-1; } drawPilotsOnly(); }
@@ -1633,6 +1644,23 @@ async function setPilotLogbook(id, on){
   catch(e){ alert(/admin_pilot_flag_set|PGRST202|does not exist/.test(e.message) ? "Run SQL part 42 first." : e.message); }
 }
 
+/* What the pilot actually has (Alen, 14 Dec 2026: "people turn on logbook, but in
+   control panel still shows Off"). Three ways in: you turned it on here (a flag),
+   they switched it on in Profile (their latest logbook_self event), or there are
+   entries in their book. The button is only yours: it never undoes their switch. */
+function pilotLogState(P){
+  const adm=!!(P.flags||{}).logbook;
+  const ev=(P.events||[]).filter(e=>e.kind==="logbook_self").sort((a,b)=>String(b.at||"").localeCompare(String(a.at||"")))[0];
+  const self=ev ? !!(ev.data||{}).on : null;
+  const row=(S.pilots||[]).find(p=>p.id===P.id), ents=row && hasLogbook(row);
+  const when=ev && ev.at ? " ("+String(ev.at).slice(0,10)+")" : "";
+  if(adm) return {on:true, adm, text:"On — you turned it on for them"+(self===true?", and they switched it on in Profile"+when:"")};
+  if(self===true) return {on:true, adm, text:"On — they switched it on in Profile"+when+(ents?"":", nothing imported yet")};
+  if(ents) return {on:true, adm, text:"On — there are entries in their logbook"};
+  if(self===null && S.logOn && S.logOn.has(P.id)) return {on:true, adm, text:"On — they opened the Logbook, nothing imported yet"};
+  return {on:false, adm, text:self===false?"Off — they switched it off in Profile"+when:"Off — not switched on in Profile"};
+}
+
 /* ---------- deleting an account (part 51) ----------
    The same as "Delete my account" in the app: the login and everything the
    server holds goes. Three locks: the word DELETE typed, a confirm, and the
@@ -2027,8 +2055,9 @@ function drawSide(){
           <button class="btn sm primary" onclick="moveAirline('${esc(P.id)}')">Move</button></div>
         <h2>Logbook</h2>
         <div class="row-form" style="margin-bottom:14px">
-          <span class="muted" style="flex:1">${(P.flags||{}).logbook?"On — they have the Logbook tab, even before everybody does":"Off — they get it when the Logbook is on for every pilot"}</span>
-          <button class="btn sm${(P.flags||{}).logbook?"":" primary"}" onclick="setPilotLogbook('${esc(P.id)}', ${!(P.flags||{}).logbook})">${(P.flags||{}).logbook?"Turn off":"Turn on"}</button></div>
+          ${(()=>{ const L=pilotLogState(P); return `<span class="muted" style="flex:1">${esc(L.text)}</span>
+          ${L.adm?`<button class="btn sm" onclick="setPilotLogbook('${esc(P.id)}', false)">Turn off</button>`
+                 :!L.on?`<button class="btn sm primary" onclick="setPilotLogbook('${esc(P.id)}', true)">Turn on</button>`:""}`; })()}</div>
         <h2>Their timeline</h2>
         ${(P.events||[]).some(e=>e.kind!=="view")?`<div class="feed scroll" style="max-height:420px">${P.events.filter(e=>e.kind!=="view").map(evHtml).join("")}</div>`:`<div class="empty">Nothing recorded yet. Records start with the version that sends them.</div>`}
         ${deleteHtml(P)}
