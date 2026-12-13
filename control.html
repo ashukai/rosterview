@@ -48,6 +48,8 @@ header .live{display:inline-flex; align-items:center; gap:6px; font-size:12.5px;
 @keyframes pulse{50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){ .live .dot{animation:none} }
 header .sp{flex:1}
+header .ver{display:inline-flex; align-items:baseline; gap:5px; font-size:12.5px; color:var(--sub); padding:5px 10px; border-radius:999px; background:var(--fill); white-space:nowrap; cursor:default}
+header .ver b{font-weight:800; color:var(--ink)} header .ver b.nx{color:var(--warn-ink)} header .ver i{font-style:normal; opacity:.5}
 .btn{appearance:none; border:1px solid var(--line); background:var(--card); border-radius:10px; padding:7px 12px; font-weight:650; font-size:13px; cursor:pointer}
 .btn:hover{background:var(--fill)}
 .btn.primary{background:var(--ink); color:var(--card); border-color:transparent}
@@ -582,6 +584,17 @@ function drawWalk(){
     <h2 id="hWalk">Walk the app</h2><div class="cap">A new pilot from the first launch to using it, every screen of the current app file. Sheets the app opened by itself are marked. <a href="walk/index.html" target="_blank" rel="noopener">Open on its own page</a> (also works on your phone).</div>
     <iframe src="walk/index.html" title="Walk the app" style="width:100%;height:min(92vh,900px);border:0;border-radius:12px;margin-top:10px;background:transparent"></iframe></section></div>`;
 }
+/* Which version we are on (Alen, 13 Dec 2026: "stamp and show which version we are
+   on in the control panel top right and also in walk the app"). version.json is
+   written by stamp-version.sh after every stamp, publish or build. */
+let VER=null;
+fetch("version.json?"+Date.now()).then(r=>r.ok?r.json():null).then(v=>{ VER=v; const h=document.querySelector("header"); if(h&&v&&!h.querySelector(".ver")) try{ draw(); }catch(e){} }).catch(()=>{});
+function verHtml(){
+  const v=VER; if(!v) return "";
+  const t=[`Everyone: ${v.everyone||"?"}${v.everyone_at?" since "+v.everyone_at:""}`, v.next&&v.next!==v.everyone?`Next: ${v.next}, stamp ${v.next_stamp||"?"}${v.next_tested===false?" (file changed since the tests)":""}, not out yet`:"",
+    v.store?`App Store: ${v.store}`:"", v.testflight?`TestFlight: ${v.testflight}`:"", v.updated?`Updated ${v.updated.slice(0,16).replace("T"," ")} UTC`:""].filter(Boolean).join("\n");
+  return `<span class="ver" title="${esc(t)}"><b>${esc(v.everyone||"?")}</b><span>everyone</span>${v.next&&v.next!==v.everyone?`<i>·</i><b class="nx">${esc(v.next)}</b><span>next · ${esc(v.next_stamp||"")}</span>`:""}${v.store?`<i>·</i><span>store ${esc(String(v.store).split(" ").slice(0,2).join(" "))}</span>`:""}</span>`;
+}
 function headerHtml(){
   const me=(sess()||{}).user||{};
   return `<header>
@@ -589,6 +602,7 @@ function headerHtml(){
     <span class="live"><i class="dot${S.err?" bad":""}"></i>${S.err?"Not updating":"Live · every 20 s"}</span>
     ${DEMO?`<span class="demo">Demo — made-up data</span>`:""}
     <span class="sp"></span>
+    ${verHtml()}
     <span class="muted" style="font-size:12.5px">${esc(me.email||"")}</span>
     <button class="btn" onclick="load()">Refresh</button>
     <button class="btn" onclick="toggleTheme()" aria-label="Light or dark">◑</button>
