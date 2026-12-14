@@ -448,7 +448,7 @@ async function tryRpc(fn, args, fallback){
 }
 
 /* ---------- state ---------- */
-const S={tab:(()=>{ try{ const t=localStorage.getItem("cr_tab"); return ["today","pilots","rosters","messages","requests","usage","walk"].indexOf(t)>=0?t:"today"; }catch(e){ return "today"; } })(),
+const S={tab:(()=>{ try{ const t=localStorage.getItem("cr_tab"); return ["today","pilots","rosters","messages","requests","logbook","family","ai","usage","walk"].indexOf(t)>=0?t:"today"; }catch(e){ return "today"; } })(),
          msgs:[], msgTo:"all", msgForm:{}, del:{}, departed:[], depState:"", auto:[], autoForm:{}, gaps:[], gapForm:{},
          seenAir:"AJX", seen:[], seenAll:false, nm:{}, hotels:[], htForm:{},
          pF:"", sugg:[], sgEdit:{}, anyCode:{}, pAir:"", pSort:"joined", pDir:-1, lbhelp:[], named:[], imports:[], airlines:[], codeForm:null, imp:null, req:null, reqFiles:{},
@@ -473,6 +473,7 @@ async function load(){
     S.family=await tryRpc("admin_cr_family",{},[]) || [];
     S.logbooks=await tryRpc("admin_cr_logbooks",{},[]) || [];
     S.slow=await tryRpc("admin_cr_slow",{p_days:14},[]) || [];
+    S.ai=await tryRpc("admin_cr_ai",{p_days:30},null);
     S.departed=await loadDeparted();
     S.seen=await tryRpc("admin_codes_seen",{p_airline:S.seenAir||"AJX"},[]) || [];
     const [sum,daily,online,events,errors,screens,funnel,pilots,requests]=await Promise.all([
@@ -566,6 +567,10 @@ function draw(){
       ${S.tab==="family"?`
       <section class="card c12" aria-labelledby="hFam"><h2 id="hFam">Family sharing</h2>
         <div class="cap">Pilots who made a family code and who joined with it. They see that pilot's roster and year, nothing else. The codes themselves are never shown here.</div>${familyHtml()}</section>
+      `:""}
+      ${S.tab==="ai"?`
+      <section class="card c12" aria-labelledby="hAi"><h2 id="hAi">AI readings</h2>
+        <div class="cap">Rosters and logbooks the AI read, last 30 days. Only who, when, which model and how many tokens are kept: never a roster or a logbook. You are not counted.</div>${aiHtml()}</section>
       `:""}
       ${S.tab==="usage"?`
       <section class="card c7" aria-labelledby="hBugs"><h2 id="hBugs">Bugs pilots hit</h2><div class="cap">Last 14 days, grouped by message, most pilots first. Greyed: not seen on the version most pilots have</div>${bugsHtml()}</section>
@@ -837,6 +842,53 @@ function lbState(l){
   if(+l.failed>0) return ["Import failed","bad"];
   return ["Empty",""];
 }
+/* ---------- AI (SQL part 68, 15 Dec 2026) ----------
+   What the AI readers cost and who used them. The cost is worked out here from
+   the tokens at Anthropic's list prices (15 Dec 2026, per million tokens); the
+   Anthropic Console has the real bill. */
+const AI_PRICE={haiku:[0.10,0.50], sonnet:[2,10], opus:[4,20]};
+const AI_CAP=1500;   // all pilots, per calendar month (AI_MONTH_CAP on the server)
+function aiCost(model, i, o){ const k=/haiku/.test(model||"")?"haiku":/opus/.test(model||"")?"opus":"sonnet"; const p=AI_PRICE[k];
+  return ((+i||0)*p[0] + (+o||0)*p[1]) / 1e6; }
+function usd(v){ v=+v||0; return v<0.01 && v>0 ? "<$0.01" : "$"+(v<10?v.toFixed(2):v.toFixed(0)); }
+function aiHtml(){
+  if(S.missing.has("admin_cr_ai")) return `<div class="empty">Run SQL part 68 first.</div>`;
+  const A=S.ai; if(!A) return `<div class="empty">Couldn't load the AI readings.</div>`;
+  const M=A.models||[], P=A.pilots||[], D=A.daily||[], L=A.airlines||[];
+  const sum=(arr,f)=>arr.reduce((a,x)=>a+f(x),0);
+  const monthCost=sum(A.month||[], m=>aiCost(m.model, m.in_tokens, m.out_tokens));
+  const cost30=sum(M, m=>aiCost(m.model, m.in_tokens, m.out_tokens));
+  const rost=sum(M.filter(m=>m.job==="roster"), m=>+m.reads||0), logb=sum(M.filter(m=>m.job==="logbook"), m=>+m.reads||0);
+  const all=rost+logb, ok=sum(M, m=>+m.ok||0);
+  const tile=(v,t)=>`<div class="lbt"><b>${v}</b><span>${t}</span></div>`;
+  const capPct=Math.min(100, Math.round(100*(+A.month_reads||0)/AI_CAP));
+  let out=`<div class="lbts">${tile(usd(monthCost),"this month, estimated")}${tile(num(+A.month_reads||0)+" / "+num(AI_CAP),"readings this month (the cap)")}${tile(num(rost),"rosters read, 30 days")}${tile(num(logb),"logbook readings, 30 days")}${tile(all?Math.round(100*ok/all)+"%":"–","read without failing")}${tile(num(P.length),"pilots used it")}</div>
+  <div style="height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin:4px 0 14px" title="${capPct}% of this month's cap"><div style="height:100%;width:${capPct}%;background:${capPct>80?"var(--bad)":"var(--accent,#3b82f6)"}"></div></div>`;
+  if(!all) return out+`<div class="empty">No readings yet. They appear here once pilots have R219.</div>`+aiFoot();
+  // the last 30 days, a bar a day
+  const byDay={}; D.forEach(d=>byDay[d.day]=d);
+  const days=[]; for(let i=29;i>=0;i--){ const t=new Date(Date.now()-i*864e5); days.push(t.toISOString().slice(0,10)); }
+  const top=Math.max(1, ...days.map(d=>byDay[d]?(+byDay[d].roster||0)+(+byDay[d].logbook||0):0));
+  out+=`<div style="display:flex;align-items:flex-end;gap:3px;height:90px;margin:6px 0 4px">${days.map(d=>{ const x=byDay[d]||{}, r=+x.roster||0, l=+x.logbook||0;
+    return `<div title="${d}: ${r} roster, ${l} logbook${+x.failed?", "+x.failed+" failed":""}" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%">
+      <div style="height:${100*l/top}%;background:#f0a04b;border-radius:3px 3px 0 0"></div><div style="height:${100*r/top}%;background:#4a9fd8;${l?"":"border-radius:3px 3px 0 0"}"></div></div>`; }).join("")}</div>
+  <div class="faint" style="font-size:12px;margin-bottom:14px"><span style="color:#4a9fd8">■</span> rosters <span style="color:#f0a04b;margin-left:8px">■</span> logbooks · ${days[0].slice(5)} to today</div>`;
+  out+=`<h3 style="margin:10px 0 6px;font-size:15px">Models</h3><div class="scroll"><table class="compact"><thead><tr><th>Model</th><th>For</th><th class="num">Readings</th><th class="num">Worked</th><th class="num">Tokens in</th><th class="num">Tokens out</th><th class="num">Cost</th></tr></thead><tbody>
+  ${M.map(m=>`<tr><td>${esc(String(m.model).replace(/^claude-/,""))}</td><td>${m.job==="logbook"?"logbooks":"rosters"}</td><td class="num">${num(m.reads)}</td>
+    <td class="num">${+m.reads?Math.round(100*(+m.ok||0)/m.reads)+"%":"–"}</td><td class="num muted">${num(m.in_tokens)}</td><td class="num muted">${num(m.out_tokens)}</td><td class="num"><b>${usd(aiCost(m.model,m.in_tokens,m.out_tokens))}</b></td></tr>`).join("")}
+  <tr><td colspan="6" class="faint">Last 30 days</td><td class="num"><b>${usd(cost30)}</b></td></tr></tbody></table></div>`;
+  out+=`<h3 style="margin:16px 0 6px;font-size:15px">Who used it</h3><div class="scroll" style="max-height:60vh"><table class="compact"><thead><tr><th>Pilot</th><th class="num">Rosters</th><th class="num">Logbook</th><th class="num">Failed</th><th>Rosters checked</th><th class="num">Cost</th><th class="num">Last</th></tr></thead><tbody>
+  ${P.map(p=>`<tr class="tap" onclick="openPilot('${esc(p.id)}')"><td><span class="who">${esc(p.pilot)}</span><br><span class="faint">${esc(p.airline||"")}</span></td>
+    <td class="num">${+p.roster?num(p.roster):"–"}</td><td class="num">${+p.logbook?num(p.logbook)+(+p.pages?`<br><span class="faint">${num(p.pages)} flights</span>`:""):"–"}</td>
+    <td class="num">${+p.failed?`<span class="tag warn">${num(p.failed)}</span>`:"–"}</td>
+    <td>${+p.confirmed?`<span class="tag good">${num(p.confirmed)} right</span> `:""}${+p.wrong?`<span class="tag bad">${num(p.wrong)} wrong</span>`:""}${!+p.confirmed&&!+p.wrong?`<span class="faint">–</span>`:""}</td>
+    <td class="num">${usd(aiCost("sonnet",p.in_tokens,p.out_tokens))}<br><span class="faint">at most</span></td><td class="num muted">${ago(p.last_at)}</td></tr>`).join("")}</tbody></table></div>`;
+  if(L.length) out+=`<h3 style="margin:16px 0 6px;font-size:15px">Roster readings by airline</h3><div class="scroll"><table class="compact"><thead><tr><th>Airline</th><th class="num">Readings</th><th class="num">Worked</th><th class="num">Pilots</th><th class="num">Backup for the app's reader</th><th>Pilots said</th></tr></thead><tbody>
+  ${L.map(a=>`<tr><td><b>${esc(a.airline)}</b></td><td class="num">${num(a.reads)}</td><td class="num">${+a.reads?Math.round(100*(+a.ok||0)/a.reads)+"%":"–"}</td><td class="num">${num(a.pilots)}</td><td class="num">${num(a.fallback)}</td>
+    <td>${+a.confirmed?`<span class="tag good">${num(a.confirmed)} right</span> `:""}${+a.wrong?`<span class="tag bad">${num(a.wrong)} wrong</span>`:""}</td></tr>`).join("")}</tbody></table></div>`;
+  return out+aiFoot();
+}
+function aiFoot(){ return `<div class="faint" style="font-size:12px;margin-top:10px">Cost is an estimate from the tokens at list prices per million: Haiku $0.10 in / $0.50 out, Sonnet $2 / $10, Opus $4 / $20. The real bill is in the <a href="https://console.anthropic.com/settings/usage" target="_blank" rel="noopener">Anthropic Console</a>. Limits: 10 roster and 40 logbook readings per pilot a day, ${num(AI_CAP)} readings a month for everyone.</div>`; }
 function logbooksHtml(){
   const L=S.logbooks||[];
   if(S.missing.has("admin_cr_logbooks")) return `<div class="empty">Run SQL part 57 first.</div>`;
@@ -2134,7 +2186,7 @@ document.addEventListener("keydown", e=>{ if(e.key!=="Escape") return;
 /* ---------- six pages instead of one long one ----------
    Everything was on one screen and it read as noise. Each page is one job;
    the number on a tab is what is waiting for you there. */
-const TABS=[["today","Today"],["pilots","Pilots"],["rosters","Rosters & codes"],["messages","Messages"],["requests","Requests"],["logbook","Logbooks"],["family","Family"],["usage","Bugs & usage"],["walk","Walk the app"]];
+const TABS=[["today","Today"],["pilots","Pilots"],["rosters","Rosters & codes"],["messages","Messages"],["requests","Requests"],["logbook","Logbooks"],["family","Family"],["ai","AI"],["usage","Bugs & usage"],["walk","Walk the app"]];
 function tabCount(k){
   try{
     if(k==="today"){ const d=needDone(); return new Set(needList().filter(n=>!d.has(needKey(n))).map(n=>n.g||n.t)).size; }
@@ -2247,6 +2299,14 @@ function demoData(){
   S.logbooks=[0,3,5].map(i=>{ const p=S.pilots[i]; return {id:p.id,pilot:p.pilot,airline:p.airline,rank:p.rank,app_tag:"R193",last_seen:p.last_seen,entries:p.log_entries,minutes:p.log_entries*415,backed_up:new Date(now-i*day-3600000).toISOString(),imports:i===3?2:1,last_import:new Date(now-30*day).toISOString(),import_format:["CrewLounge","","","mccPILOTLOG","","A spreadsheet"][i],import_rows:p.log_entries+4,import_added:p.log_entries,failed:0,last_failed:null,fail_reason:null,saved_30d:i===5?0:9,opened_30d:i===5?0:22,last_opened:new Date(now-(i===5?40:1)*day).toISOString(),setup_at:null,switched_on:i===3?true:null}; })
     .concat([{id:"p9",pilot:"Tom Brown",airline:"AJX",rank:"Second Officer",app_tag:"R193",entries:null,minutes:null,backed_up:null,imports:0,failed:2,last_failed:new Date(now-day).toISOString(),fail_reason:"no date column",saved_30d:0,opened_30d:3,last_opened:new Date(now-day).toISOString(),setup_at:null,switched_on:true}]);
   S.family=[{id:"p1",pilot:"Kenji Sato",airline:"AJX",rank:"Captain",made_at:new Date(now-20*day).toISOString(),asks_shown:true,people:2,looked_7d:1,last_look:new Date(now-3*3600000).toISOString(),members:[{name:"Mum",joined_at:new Date(now-19*day).toISOString(),last_seen:new Date(now-3*3600000).toISOString()},{name:"Hana",joined_at:new Date(now-12*day).toISOString(),last_seen:null}]},{id:"p5",pilot:"Priya Nair",airline:"AJX",rank:"First Officer",made_at:new Date(now-2*day).toISOString(),asks_shown:false,people:0,looked_7d:0,last_look:null,members:[]}];
+  S.ai={days:30, month_reads:146, month:[{model:"claude-haiku-5-5",reads:118,in_tokens:402000,out_tokens:236000},{model:"claude-sonnet-5-5",reads:28,in_tokens:96000,out_tokens:88000}],
+    daily:Array.from({length:22},(_,i)=>({day:new Date(now-(21-i)*day).toISOString().slice(0,10), roster:Math.round(rnd()*8), logbook:Math.round(rnd()*rnd()*12), failed:rnd()<.2?1:0})),
+    models:[{model:"claude-haiku-5-5",job:"roster",reads:104,ok:97,in_tokens:362000,out_tokens:210000},{model:"claude-sonnet-5-5",job:"roster",reads:9,ok:8,in_tokens:31000,out_tokens:27000},
+            {model:"claude-sonnet-5-5",job:"logbook",reads:19,ok:18,in_tokens:65000,out_tokens:61000},{model:"claude-haiku-5-5",job:"logbook",reads:14,ok:14,in_tokens:40000,out_tokens:26000}],
+    pilots:[{id:"p3",pilot:"Marta Ruiz",airline:"EXAMPLE AIR",roster:22,logbook:0,failed:1,confirmed:9,wrong:1,pages:0,in_tokens:80000,out_tokens:46000,last_at:new Date(now-2*3600000).toISOString()},
+            {id:"p6",pilot:"Lena Novak",airline:"EXAMPLE AIR",roster:4,logbook:17,failed:1,confirmed:2,wrong:0,pages:212,in_tokens:70000,out_tokens:66000,last_at:new Date(now-26*3600000).toISOString()},
+            {id:"p8",pilot:"Omar Haddad",airline:"EXAMPLE AIRWAYS",roster:11,logbook:2,failed:0,confirmed:6,wrong:0,pages:0,in_tokens:43000,out_tokens:25000,last_at:new Date(now-3*day).toISOString()}],
+    airlines:[{airline:"EXAMPLE AIR",reads:61,ok:58,pilots:5,confirmed:22,wrong:2,fallback:0},{airline:"EXAMPLE AIRWAYS",reads:38,ok:35,pilots:3,confirmed:14,wrong:1,fallback:0},{airline:"EXAMPLE JET",reads:14,ok:12,pilots:6,confirmed:5,wrong:0,fallback:14}]};
   S.slow=[{what:"Logbook: route map",times:6,pilots:2,typical_ms:830,worst_ms:2100,versions:"R193",last_at:new Date(now-5*3600000).toISOString(),who:[{id:"p0",pilot:"Sam Taylor",worst:2100,times:4,roster:"420",log:"912"},{id:"p3",pilot:"Marta Ruiz",worst:700,times:2,roster:"95",log:"140"}]}];
   // a pilot from an airline we haven't built, who joined yesterday and answered the question
   Object.assign(S.pilots[12],{joined:new Date(now-20*3600000).toISOString(), last_seen:new Date(now-19*3600000).toISOString(), app_tag:"R178", months:0, log_entries:null, errors_7d:0});
