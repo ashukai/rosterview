@@ -5,6 +5,9 @@
 <meta name="description" content="What RosterView keeps, who can see it, and how to delete it.">
 <meta name="theme-color" content="#e4f0fb">
 <link rel="stylesheet" href="page.css">
+<meta name="apple-itunes-app" content="app-id=6802430214">
+<link rel="icon" href="img/icon.png">
+<meta property="og:image" content="https://rosterview.com/img/og.jpg">
 </head><body>
 <div class="bar"><a class="b" href="https://rosterview.com/"><img src="img/icon.png" alt="">RosterView</a>
  <nav><a href="support.html">Support</a><a class="on" href="privacy.html">Privacy</a></nav>
@@ -40,6 +43,12 @@
  <p>When you import, the app reads your roster and keeps it on your phone, along with a copy of the original page so you can check any time against the source (the <i>Original</i> button).</p>
  <p>When you're signed in, each page you import is also kept in your account: the page, a picture of it, and the duties the app read from it. That lets you get your originals back on a new phone, and when the app misreads a page, it lets us see exactly what went wrong and fix it. Other pilots never see these pages.</p>
  <p class="how">To remove them: <b>Profile &amp; settings → Delete the pages held for me</b>. Pages from later imports are kept again, for the same reasons.</p>
+</section>
+
+<section>
+ <h2>When the app reads a roster with AI</h2>
+ <p>If the app can't read your roster on its own (a picture, a PDF, a code it doesn't know, or an airline it doesn't support yet), it sends that page to Claude, the AI made by Anthropic, to read it. Only the page goes, not your name or email address. You see what it read before a new roster is saved.</p>
+ <p>What the AI works out about your airline's layout, such as which column means what or what a duty code stands for, is kept to help the next pilot at your airline. Those notes never hold names, dates or times. For each reading we keep when it happened and how much it cost, never the roster itself.</p>
 </section>
 
 <section>
@@ -93,6 +102,7 @@
   <div class="row"><span>Days you asked for in the year</span><span>So they're on your next phone too</span><span>You, family if you allow it, and us when fixing the app</span></div>
   <div class="row"><span>Flights on your roster without your name: date, number, route, times</span><span>A shared list of your airline's flights for the Flights screen</span><span>Pilots at your airline. It never says who flew.</span></div>
   <div class="row"><span>Records of how the app is used: which screen is open, what happened ("imported a roster: 31 duties"), errors, slow screens, app version</span><span>To see what works, find bugs and help when you're stuck. Never your roster, flights, logbook or anything you typed.</span><span>Only us. Deleted after four months, screen records after one.</span></div>
+  <div class="row"><span>AI readings: when, which model, how much it cost</span><span>To keep the cost in check and see how well it reads</span><span>Only us. Never the roster itself.</span></div>
   <div class="row"><span>Roster samples and logbook files you send us</span><span>To make your airline or your old logbook work</span><span>Only us</span></div>
  </div>
 </section>
@@ -107,7 +117,7 @@
  <h2>Who else handles data</h2>
  <ul class="dots">
   <li><b>Supabase</b> runs our accounts and database.</li>
-  <li><b>Anthropic</b> makes Claude, the AI assistant that helps us build and fix the app. It may process roster samples, imported pages, logbook files and usage records for that work.</li>
+  <li><b>Anthropic</b> makes Claude, the AI that reads roster pages the app can't read on its own, and that helps us build and fix the app. For that work it may process roster pages, roster samples, logbook files and usage records. Anthropic doesn't use them to train its AI.</li>
   <li><b>Open-Meteo</b> provides layover weather. The app sends it only an airport's coordinates and a date, nothing about you.</li>
  </ul>
  <p>Nobody else. Nothing is used for advertising or profiling, and nothing is sold.</p>
