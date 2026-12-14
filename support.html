@@ -1,92 +1,80 @@
 <!doctype html>
 <html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>RosterView — Support</title>
-<style>
- :root{--ink:#12354f;--muted:#5c748a;--line:#dfe8f0;--accent:#4aa3d6;--bg:#fff}
- @media (prefers-color-scheme:dark){:root{--ink:#e7eef5;--muted:#9fb3c4;--line:#22384e;--bg:#0d1721}}
- *{box-sizing:border-box}
- body{margin:0;background:var(--bg);color:var(--ink);
-   font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
- .wrap{max-width:760px;margin:0 auto;padding:40px 22px 80px}
- h1{font-size:30px;margin:0 0 6px} h2{font-size:19px;margin:34px 0 8px}
- .sub{color:var(--muted);margin:0 0 28px;font-size:14px}
- p,li{color:var(--ink)} ul{padding-left:22px}
- .box{border:1px solid var(--line);border-left:4px solid var(--accent);
-   border-radius:10px;padding:14px 16px;margin:20px 0;background:rgba(74,163,214,.06)}
- table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14.5px}
- th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
- th{background:rgba(127,127,127,.08);font-weight:600}
- a{color:var(--accent)} code{background:rgba(127,127,127,.14);padding:1px 5px;border-radius:4px;font-size:14px}
- footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
-</style></head><body><div class="wrap">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>RosterView: Support</title>
+<meta name="description" content="Help with RosterView: importing, times, family, logbook and your account.">
+<meta name="theme-color" content="#e4f0fb">
+<link rel="stylesheet" href="page.css">
+</head><body>
+<div class="bar"><a class="b" href="https://rosterview.com/"><img src="img/icon.png" alt="">RosterView</a>
+ <nav><a class="on" href="support.html">Support</a><a href="privacy.html">Privacy</a></nav>
+ <a class="get" href="https://apps.apple.com/app/id6802430214" rel="noopener">Get the app</a></div>
 
-<h1>RosterView — Support</h1>
-<p class="sub">Questions, problems, or anything that looks wrong.</p>
+<main class="doc">
+<header class="top">
+ <span class="k">Support</span>
+ <h1>Something not right?</h1>
+ <p class="lead">Write to <a href="mailto:support@rosterview.com">support@rosterview.com</a>. A person reads every email, usually the same day.</p>
+</header>
 
-<div class="box"><b>Fastest way to get something fixed.</b> In the app, open
-<b>Profile &amp; settings → Diagnostic log</b>, screenshot it, and email it over. It shows what
-the app has stored and whether it reached the server, which usually answers the question
-in one go.</div>
+<section class="glance tip">
+ <h2>The fastest way to a fix</h2>
+ <p>In the app, open <b>Profile &amp; settings → Diagnostic log</b>, take a screenshot and send it with your email. It shows what the app has stored and whether it reached our server, which usually answers the question in one go.</p>
+</section>
 
-<h2>Getting started</h2>
-<ol>
- <li>Open <b>Profile &amp; settings</b> and add your name and staff number.</li>
- <li>Set <b>My airline's roster page</b> to the web address where you normally read your roster.</li>
- <li>Tap <b>Import</b>, choose your airline portal, and sign in there yourself. RosterView never
-     sees your airline password.</li>
-</ol>
-<p>No portal? <b>Import → Paste</b> accepts plain lines such as
-<code>2026-09-18 NH0886 KUL-HND 14:15 22:15</code>, and <b>Upload file</b> takes an
-<b>.ics</b> calendar export.</p>
+<section>
+ <h2>Getting started</h2>
+ <ol class="steps">
+  <li><b>Add your name and staff number</b> in Profile &amp; settings, so colleagues can find you.</li>
+  <li><b>Tell the app how your roster reaches you</b>: your airline's website, a PDF, or a calendar file.</li>
+  <li><b>Tap Import.</b> If it's a website, you sign in there yourself. RosterView never sees your airline password.</li>
+ </ol>
+ <p class="small">No website? <b>Import → Paste</b> takes plain lines such as <code>2026-09-18 ND0351 FRA-JFK 08:45 13:05</code>, and <b>Upload file</b> takes an .ics calendar.</p>
+</section>
 
-<h2>Common questions</h2>
+<section class="faq">
+ <h2>Common questions</h2>
 
-<h3>My roster is missing after an update</h3>
-<p>Your roster is stored on the phone and survives updates. If a month looks empty, check the
-month arrows at the top — you may be looking at a month you haven't imported. Open the
-Diagnostic log and send it over if it still looks wrong.</p>
+ <details><summary>The times don't match my roster</summary>
+  <p>The app shows each airport's own local time, while most crew websites print everything in one zone. Tap any time to switch the whole app to UTC and back. Block time comes from your roster's own times and never changes with the display.</p></details>
 
-<h3>The times don't match my roster</h3>
-<p>Times are shown in each airport's <b>own local time</b>, while most crew portals print
-everything in one zone. Tap any time to switch the whole app to UTC and back. Block time is
-calculated from the source times and never changes with the display zone.</p>
+ <details><summary>A report time is missing</summary>
+  <p>RosterView only shows the report time printed on your roster. It never estimates one, because your airline updates the roster after a flight and a guess would disagree with it. If there's no report time, the app shows the departure.</p></details>
 
-<h3>A report time is missing</h3>
-<p>RosterView only ever shows the report time printed on your roster. It does not estimate one,
-because the roster is updated with actual times after a flight and a guess would disagree with
-it. If your roster has no report time for a duty, the app shows the departure instead.</p>
+ <details><summary>My roster looks empty after an update</summary>
+  <p>Your roster is stored on the phone and survives updates. Check the month arrows at the top: you may be looking at a month you haven't imported yet. If it still looks wrong, send us the Diagnostic log.</p></details>
 
-<h3>My airline isn't supported</h3>
-<p><b>Profile &amp; settings → Get my airline working → Send us your roster.</b> Add the web address
-where you read your roster and a screenshot or PDF of one month, and we build your airline into
-the app. You'll see how it is going on the same screen. Until then, <b>Import → Paste</b> and
-<b>.ics</b> files work for every airline.</p>
+ <details><summary>My airline isn't supported</summary>
+  <p>Go to <b>Profile &amp; settings → Get my airline working → Send us your roster</b>. Add the web address where you read your roster and a screenshot or PDF of one month, and we'll build your airline into the app. You can follow progress on the same screen. Until then, Paste and .ics files work for any airline.</p></details>
 
-<h3>A duty code shows as "Unclassified"</h3>
-<p>Open the <b>Codes</b> tab and tell RosterView what it is. It will fix that day and every
-future one, and the change stays on your phone.</p>
+ <details><summary>A duty shows only a code</summary>
+  <p>Codes the app doesn't know yet are shown as your airline prints them, in grey. Email us the code and what it means, and we'll add it for everyone at your airline.</p></details>
 
-<h3>Who can see my roster?</h3>
-<p><b>Profile &amp; settings → Who can see my roster.</b> Choose <b>Open</b> and any RosterView pilot
-can see it. Choose <b>Private</b> and only pilots whose request you have accepted can; everyone
-else sees that it is private and can ask. The roster pages you import are kept in your account
-so we can fix import problems; <b>Delete the pages held for me</b>, just above Delete my account,
-removes them — see the <a href="privacy.html">privacy policy</a>.</p>
+ <details><summary>How do I share my roster with my family?</summary>
+  <p>Open <b>Profile &amp; settings → Family</b>, make a code and send it to them. They install RosterView, tap <i>I'm family</i> and type the code. They see your days in their own time zone, and you can remove anyone at any time.</p></details>
 
-<h3>I forgot my password</h3>
-<p>On the sign-in screen tap <b>Forgot your password?</b> and a six-digit code is emailed to you.</p>
+ <details><summary>Who can see my roster?</summary>
+  <p>You choose, in <b>Profile &amp; settings → Who can see my roster</b>. <i>Open</i>: any RosterView pilot. <i>Private</i>: only pilots whose request you accepted. Your logbook is never shown to other pilots. The full detail is in the <a href="privacy.html">privacy policy</a>.</p></details>
 
-<h3>Deleting your account</h3>
-<p><b>Profile &amp; settings → Delete my account</b> permanently removes your account, anything
-you shared and your connections with other pilots. Deleting the app removes everything held on
-the phone.</p>
+ <details><summary>How do I bring my old logbook?</summary>
+  <p>In the Logbook, tap the settings button, then <b>Import an old logbook</b>. Files from LogTen, CrewLounge, other logbook apps and spreadsheets come in, and the check screen shows the total before anything is added, so you can compare it with your old app. If a file won't come in, send it to us from the same screen and we'll make it work.</p></details>
 
-<h2>Contact</h2>
-<p><a href="mailto:support@rosterview.com">support@rosterview.com</a> — please include the app version
-from the bottom of Profile &amp; settings, or the Diagnostic log.</p>
+ <details><summary>I forgot my password</summary>
+  <p>On the sign-in screen tap <b>Forgot your password?</b> and we'll email you a six-digit code.</p></details>
 
-<footer>RosterView is an unofficial personal tool for viewing your own roster more easily.
-It is not provided by, endorsed by or affiliated with any airline. Always check your
-airline's original roster.</footer>
-</div></body></html>
+ <details><summary>How do I delete my account?</summary>
+  <p><b>Profile &amp; settings → Delete my account</b> permanently removes your account and everything kept in it. Deleting the app removes what's on the phone. The <a href="privacy.html">privacy policy</a> lists exactly what goes.</p></details>
+</section>
+
+<section>
+ <h2>Still stuck?</h2>
+ <p>Email <a href="mailto:support@rosterview.com">support@rosterview.com</a> with the app version (at the bottom of Profile &amp; settings) or a screenshot of the Diagnostic log.</p>
+ <p class="small">RosterView is an independent app, not made, endorsed or checked by any airline. Always check your airline's original roster.</p>
+</section>
+</main>
+
+<footer><div class="w">
+ <div><b>RosterView</b> is made by <b>Skyfolio Solutions</b></div>
+ <nav><a href="support.html">Support</a><a href="privacy.html">Privacy</a></nav>
+</div></footer>
+</body></html>
