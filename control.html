@@ -516,6 +516,8 @@ function draw(){
       <span class="muted">${esc(sqlPartsNeeded())}</span></div>`:""}
     <div class="grid">
       ${S.tab==="today"?`
+      <section class="card c12" aria-labelledby="hGoal"><h2 id="hGoal">The goal: ${num(GOAL.users)} users and ${num(GOAL.paying)} paying by ${new Date(GOAL.by+"T12:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"})}</h2>
+        <div class="cap">Where we are, and the pace it takes from here</div>${goalHtml()}</section>
       <section class="card c5" aria-labelledby="hKpi"><h2 id="hKpi">Right now</h2><div class="cap">${S.loadedAt?"Updated "+hhmm(S.loadedAt):""}${DEMO?" · made-up data":""}</div>${kpiHtml()}</section>
       <section class="card c7" aria-labelledby="hNeed"><h2 id="hNeed">Needs you</h2><div class="cap">Things a pilot is stuck on, newest first</div>${needHtml()}</section>
       <section class="card c7" aria-labelledby="hTrend"><h2 id="hTrend">${({active:"Active pilots per day",total:"Pilots in total",totalcc:"Cabin crew in total",signups:"Sign-ups per day",errors:"Errors per day",imports:"Roster imports per day"})[S.chart]}</h2>
@@ -889,6 +891,38 @@ function aiHtml(){
   return out+aiFoot();
 }
 function aiFoot(){ return `<div class="faint" style="font-size:12px;margin-top:10px">Cost is an estimate from the tokens at list prices per million: Haiku $0.10 in / $0.50 out, Sonnet $2 / $10, Opus $4 / $20. The real bill is in the <a href="https://console.anthropic.com/settings/usage" target="_blank" rel="noopener">Anthropic Console</a>. Limits: 10 roster and 40 logbook readings per pilot a day, ${num(AI_CAP)} readings a month for everyone.</div>`; }
+/* ---------- THE GOAL (15 Dec 2026, the owner's: 500 users and 200 paying by the end
+   of 2027). Users = everyone with an account (pilots and cabin crew, not you).
+   Paying stays 0 until subscriptions are switched on; then it counts them. */
+const GOAL={users:500, paying:200, by:"2027-12-31", from:"2026-12-15", fromUsers:71};   // 71 users the day it was set
+function goalHtml(){
+  const P=S.pilots||[], now=Date.now(), end=new Date(GOAL.by+"T23:59:59Z").getTime(), day=864e5;
+  const users=P.length, paying=+(S.paying||0);
+  const daysLeft=Math.max(1, Math.round((end-now)/day)), monthsLeft=daysLeft/30.44;
+  const last30=P.filter(p=>p.joined && now-new Date(p.joined)<=30*day).length;
+  const last90=P.filter(p=>p.joined && now-new Date(p.joined)<=90*day).length;
+  const needU=Math.max(0, GOAL.users-users), perMonth=needU/monthsLeft;
+  const pace=Math.max(last30, last90/3);                       // sign-ups a month, recently
+  const proj=Math.round(users+pace*monthsLeft);
+  const start=new Date(GOAL.from+"T00:00:00Z").getTime(), part=Math.min(1, Math.max(0,(now-start)/(end-start)));
+  const onPlan=Math.round(GOAL.fromUsers+(GOAL.users-GOAL.fromUsers)*part);   // a straight line from the day it was set
+  const bar=(v,max,mark,col)=>`<div style="position:relative;height:12px;border-radius:9px;background:var(--line);overflow:hidden;margin:8px 0 4px">
+      <div style="height:100%;width:${Math.min(100,100*v/max)}%;background:${col};border-radius:9px"></div>
+      ${mark!=null?`<div title="where a steady pace would be today" style="position:absolute;top:0;bottom:0;left:${Math.min(100,100*mark/max)}%;width:2px;background:var(--ink,#111);opacity:.55"></div>`:""}</div>`;
+  const ok=proj>=GOAL.users, tone=ok?"good":(pace>=perMonth*0.6?"warn":"bad");
+  const tile=(v,t)=>`<div class="lbt"><b>${v}</b><span>${t}</span></div>`;
+  return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:22px">
+    <div><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:15px">Users</b><span><b style="font-size:24px;font-variant-numeric:tabular-nums">${num(users)}</b> <span class="faint">of ${num(GOAL.users)}</span></span></div>
+      ${bar(users,GOAL.users,onPlan,"#4a9fd8")}
+      <div class="faint" style="font-size:12.5px">${Math.round(100*users/GOAL.users)}% there · the line is where a steady pace would be today (${num(onPlan)})</div>
+      <div class="lbts" style="margin-top:12px">${tile(num(Math.ceil(perMonth)),"new users a month needed from now")}${tile(num(last30),"joined in the last 30 days")}${tile(num(proj),"by the end of 2027 at this pace")}</div>
+      <div><span class="tag ${tone}">${ok?"On track":"Behind"}</span> <span class="faint" style="font-size:12.5px">${ok?`At this pace we pass ${num(GOAL.users)} before the end of 2027.`:`Needs ${num(Math.ceil(perMonth))} a month; the last three months averaged ${num(Math.round(last90/3))}.`}</span></div></div>
+    <div><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:15px">Paying</b><span><b style="font-size:24px;font-variant-numeric:tabular-nums">${num(paying)}</b> <span class="faint">of ${num(GOAL.paying)}</span></span></div>
+      ${bar(paying,GOAL.paying,null,"#f0a04b")}
+      <div class="faint" style="font-size:12.5px">${paying?Math.round(100*paying/GOAL.paying)+"% there":"Subscriptions are not switched on yet: this counts from the first paid version."}</div>
+      <div class="lbts" style="margin-top:12px">${tile(num(Math.ceil(GOAL.paying/monthsLeft)),"paying a month needed, from today")}${tile(users?Math.round(100*GOAL.paying/GOAL.users)+"%":"–","of users paying, at the goal")}${tile(num(daysLeft),"days left")}</div></div>
+  </div>`;
+}
 function logbooksHtml(){
   const L=S.logbooks||[];
   if(S.missing.has("admin_cr_logbooks")) return `<div class="empty">Run SQL part 57 first.</div>`;
