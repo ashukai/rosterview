@@ -450,8 +450,8 @@ async function tryRpc(fn, args, fallback){
 /* ---------- state ---------- */
 const S={tab:(()=>{ try{ const t=localStorage.getItem("cr_tab"); return ["today","pilots","rosters","messages","requests","logbook","family","ai","usage","walk"].indexOf(t)>=0?t:"today"; }catch(e){ return "today"; } })(),
          msgs:[], msgTo:"all", msgForm:{}, del:{}, departed:[], depState:"", auto:[], autoForm:{}, gaps:[], gapForm:{},
-         seenAir:"AJX", seen:[], seenAll:false, nm:{}, hotels:[], htForm:{},
-         pF:"", sugg:[], sgEdit:{}, anyCode:{}, pAir:"", pSort:"joined", pDir:-1, lbhelp:[], named:[], imports:[], airlines:[], codeForm:null, imp:null, req:null, reqFiles:{},
+         seenAir:"AJX", seen:[], cdOpen:"", nm:{}, hotels:[], htForm:{},
+         pF:"", sugg:[], anyCode:{}, pAir:"", pSort:"joined", pDir:-1, lbhelp:[], named:[], imports:[], airlines:[], imp:null, req:null, reqFiles:{},
          sum:null, daily:[], online:[], events:[], errors:[], screens:[], funnel:[], pilots:[], requests:[],
          missing:new Set(), view:"", kind:"", q:"", chart:"active", loadedAt:0, err:"", pilot:null, timer:null};
 
@@ -538,14 +538,10 @@ function draw(){
         <div class="cap">Every account deleted, newest first — by the pilot in the app, or by you from their page here.</div>${departedHtml()}</section>
       `:""}
       ${S.tab==="rosters"?`
-      <section class="card c5" aria-labelledby="hImp"><h2 id="hImp">Imports</h2>
+      <section class="card c12" aria-labelledby="hImp"><h2 id="hImp">Imports</h2>
         <div class="cap">Every roster brought in, newest first. Blank days are days the page had and the app read nothing for. Click one to see the original beside what was read.</div>${importsHtml()}</section>
-      <section class="card c7" aria-labelledby="hCodes"><h2 id="hCodes">Duty codes the app can't name</h2>
-        <div class="cap">From every pilot's roster. Name one and every pilot at that airline gets it the next time the app opens — including the days already showing Unknown.</div>${codesHtml()}</section>
-      <section class="card c12" aria-labelledby="hSug"><h2 id="hSug">Codes pilots named</h2>
-        <div class="cap">A pilot named a code the app didn't know, or asked to change one in the list (\ud83d\udd12). Approve puts it in the master list for that airline: it is locked, and every pilot there gets it the next time the app opens.</div>${suggHtml()}</section>
-      <section class="card c12" aria-labelledby="hSeen"><h2 id="hSeen">Name your airline's codes</h2>
-        <div class="cap">Every code on the rosters of one airline's pilots — how often, on which days, at what times. The app ships no names: what you type here is what every pilot there reads, from the next time the app opens. Name them from what the roster shows.</div>${seenHtml()}</section>
+      <section class="card c12" aria-labelledby="hCodes"><h2 id="hCodes">Duty codes to name</h2>
+        <div class="cap">Codes on pilots' rosters that have no name yet. Choose what kind of day it is (that sets the colour on the calendar) and type the name. Save, and every pilot at that airline gets it the next time the app opens.</div>${codesHtml()}</section>
       <section class="card c12" aria-labelledby="hHot"><h2 id="hHot">Crew hotels</h2>
         <div class="cap">Hotels pilots entered on their own layovers and chose to share. Approve one and every pilot at that airline sees it on that layover. Yours are approved as you add them.</div>${hotelsHtml()}</section>
       `:""}
@@ -1157,145 +1153,113 @@ function drawPilotsOnly(){
 /* The type IS the colour: each one is drawn in the same colour on every pilot's
    calendar, so picking the type picks the colour. (The app's own colours.) */
 const CODE_TYPES=[["ground","Ground duty","#ef8b3b"],["off","Day off","#39a85a"],["standby","Standby","#f2b705"],["sim","Simulator","#8a5cd1"],
-                  ["flight","Flight","#e0475a"],["transport","Transport","#a9814e"],["hotel","Hotel","#5b7a90"],["rest","Rest","#8794a0"],["absent","Absent / leave","#15181c"],
+                  ["flight","Flight","#e0475a"],["transport","Transport","#a9814e"],["hotel","Hotel","#5b7a90"],["rest","Rest","#8794a0"],["absent","Sick or absent","#15181c"],
                   ["note","Note on a flight","#b9c2cc"]];      // a remark folded into that day's flight (app R173+, SQL part 52)
 const TYPE_COLOR=Object.fromEntries(CODE_TYPES.map(t=>[t[0],t[2]]));
 function sw(type){ return `<i class="sw" style="background:${TYPE_COLOR[type]||"var(--faint)"}" aria-hidden="true"></i>`; }
+/* One list for one airline (owner, 16 Dec 2026). There were three panels for the
+   same job: the airline menu of the first only filled in a form and left the list
+   alone, and a colleague's "Sick Leave" sat in the second while the third asked for
+   a name for the same code. Now: pick the airline, and each code has its own row
+   with the kind of day, the name, and what a pilot already called it. */
+const CR_IGNORE="rv_cr_not_codes";
+function crIgnored(){ try{ const a=JSON.parse(localStorage.getItem(CR_IGNORE)||"[]"); return new Set(Array.isArray(a)?a:[]); }catch(e){ return new Set(); } }
+/* Not duty codes: words the owner put aside, and at EK everything only one pilot
+   has. One pilot there brought in a private calendar, 121 "codes" of it. */
+function notACode(air, c){ return crIgnored().has(air+"|"+c.code) || (air==="EK" && +c.pilots<=1 && !c.named_label && !c.named_type); }
+function simSlot(c){ return /^S\d{3,4}$/.test(c.code) && (!c.kind || c.kind==="sim"); }       // S0421: the app reads these by itself
+function suggFor(air, code){ return (S.sugg||[]).filter(x=>x.airline===air && x.code===code); }
+function codeRowStart(c){
+  const s=suggFor(S.seenAir, c.code)[0], label=s?s.label:(c.named_label||"");
+  let type=s ? s.type : c.named_type || ((c.kind && c.kind!=="unknown") ? c.kind : "");
+  if(/\b(sick|ill|illness|absent|absence)\b/i.test(label) || (!c.named_type && /^(SL|ABS)\d{0,2}$/.test(c.code))) type="absent";
+  return {type, label, about:c.named_about||""};
+}
+function codeLists(){
+  const air=S.seenAir, all=(S.seen||[]).slice();
+  (S.sugg||[]).filter(x=>x.airline===air && !all.some(c=>c.code===x.code)).forEach(x=>all.unshift({code:x.code, kind:x.was_type||"unknown", times:0, pilots:x.pilots||1, days:[], hours:[], named_type:x.named_type, named_label:x.named_label}));
+  const off=all.filter(c=>notACode(air,c)), on=all.filter(c=>!notACode(air,c));
+  const todo=on.filter(c=>suggFor(air,c.code).length || (!c.named_label && !simSlot(c)));
+  todo.sort((a,b)=>(suggFor(air,b.code).length-suggFor(air,a.code).length) || (+b.pilots-+a.pilots) || (+b.times-+a.times));
+  return {todo, named:on.filter(c=>c.named_label && !todo.includes(c)), sims:on.filter(c=>!c.named_label && simSlot(c) && !todo.includes(c)), off};
+}
+function codeRow(c, named){
+  const e=S.nm[c.code]||codeRowStart(c), k=esc(c.code), sg=suggFor(S.seenAir, c.code);
+  const days=(c.days||[]).slice().sort().reverse().slice(0,3).map(d=>esc(dshort(d))).join(" · ");
+  return `<tr data-code="${k}"><td><b style="font-family:ui-monospace,Menlo,monospace;font-size:15px">${k}</b></td>
+    <td><div class="row-form" style="margin:0;flex-wrap:nowrap">
+      <i class="sw" id="sw_${k}" style="background:${TYPE_COLOR[e.type]||"var(--line)"}" aria-hidden="true"></i>
+      <select aria-label="Kind of day for ${k}" onchange="nmSet('${k}','type',this.value);document.getElementById('sw_${k}').style.background=TYPE_COLOR[this.value]||'var(--line)'">${e.type?"":`<option value="" selected>Choose…</option>`}${CODE_TYPES.map(([v,l])=>`<option value="${v}"${e.type===v?" selected":""}>${esc(l)}</option>`).join("")}</select></div></td>
+    <td><div class="row-form" style="margin:0"><input aria-label="Name for ${k}" placeholder="Name pilots read" value="${esc(e.label)}" style="flex:1;min-width:150px" oninput="nmSet('${k}','label',this.value)" onkeydown="if(event.key==='Enter')saveSeen('${k}')">
+      <input aria-label="More about ${k} (optional)" placeholder="More about it (optional)" value="${esc(e.about)}" style="flex:1;min-width:150px" oninput="nmSet('${k}','about',this.value)"></div>
+      ${sg.map(s=>`<div class="muted" style="font-size:12.5px;margin-top:4px">${esc(s.pilot||"A pilot")} calls it “${esc(s.label)}”${s.named_label?`, now “${esc(s.named_label)}”`:""} · ${ago(s.last_at)}</div>`).join("")}</td>
+    <td class="muted" style="font-size:12.5px">${num(c.times)}× · ${num(c.pilots)} pilot${+c.pilots===1?"":"s"}${days?`<br>${days}`:""}${(c.hours||[]).length?`<br><span class="faint">${esc(c.hours.slice(0,2).join(" · "))}</span>`:""}</td>
+    <td style="white-space:nowrap;text-align:right"><button class="btn sm primary" onclick="saveSeen('${k}')">${named?"Update":"Save"}</button>
+      ${named?`<button class="btn sm" onclick="deleteCode('${esc(S.seenAir)}','${k}')">Remove</button>`
+       :sg.length?`<button class="btn sm" onclick="rejectSugg('${k}')">Reject</button>`
+       :`<button class="btn sm" onclick="crIgnore('${k}',true)">Not a code</button>`}</td></tr>`;
+}
+function codeTable(rows, named){ return `<div class="scroll" style="max-height:620px"><table><thead><tr><th>Code</th><th>Kind of day</th><th>Name pilots read</th><th>Seen</th><th></th></tr></thead><tbody>${rows.map(c=>codeRow(c,named)).join("")}</tbody></table></div>`; }
 function codesHtml(){
-  const rows=S.codes||[];
-  const named=(S.named||[]);
-  const form=(c)=>{ const f=S.codeForm||{}; const cur=f.type||c.named_type||"ground"; return `<div class="types" role="radiogroup" aria-label="What ${esc(c.code)} is — and its colour">
-      ${CODE_TYPES.map(([k,l])=>`<button type="button" role="radio" aria-checked="${cur===k}" class="tp${cur===k?" on":""}" onclick="S.codeForm.type='${k}';S.codeForm.label=(document.getElementById('cfLabel')||{}).value;draw()">${sw(k)}${l}</button>`).join("")}
-      <input type="hidden" id="cfType" value="${cur}"></div>
-      <div class="faint" style="font-size:11.5px;margin-top:4px">The colour comes with the type — the same on every pilot's calendar.</div>
-      <div class="row-form">
-      <input id="cfLabel" aria-label="Name for ${esc(c.code)}" placeholder="What the pilot should read, e.g. Medical check" value="${esc(f.label||c.named_label||(c.labels&&c.labels[0])||"")}" style="flex:1;min-width:180px">
-      <button class="btn sm primary" onclick="saveCode('${esc(c.airline)}','${esc(c.code)}')">Save for every ${esc(c.airline)} pilot</button>
-      <button class="btn sm" onclick="S.codeForm=null;draw()">Cancel</button></div>`; };
-  const list = !rows.length ? `<div class="empty">Every code on every roster has a name.</div>`
-   : `<div class="scroll" style="max-height:420px"><table><thead><tr><th>Airline</th><th>Code</th><th>What the roster said</th><th class="num">Seen</th><th class="num">Last</th><th>Status</th><th></th></tr></thead><tbody>
-    ${rows.map(c=>{ const open=S.codeForm&&S.codeForm.airline===c.airline&&S.codeForm.code===c.code;
-      return `<tr><td>${esc(c.airline)}</td><td><b style="font-family:ui-monospace,Menlo,monospace">${esc(c.code)}</b></td>
-      <td class="muted">${esc((c.labels||[]).join(" · ")||"–")}${(c.times_seen||[]).length?`<br><span class="faint">${esc(c.times_seen.join(" · "))}</span>`:""}
-        ${open?form(c):""}</td>
-      <td class="num">${num(c.times)}<br><span class="faint">${num(c.pilots)} pilot${+c.pilots===1?"":"s"}</span></td>
-      <td class="num muted" style="white-space:nowrap">${c.last_seen?esc(dshort(String(c.last_seen).slice(0,10))):""}</td>
-      <td>${c.named_type?`<span class="tag good">${sw(c.named_type)} ${esc(c.named_label)}</span><br><span class="faint" style="font-size:11.5px">reaches phones on next open</span>`
-            :(+c.guessed===+c.times?`<span class="tag warn">guessed</span>`:`<span class="tag bad">unknown</span>`)}</td>
-      <td>${open?"":`<button class="btn sm" onclick="S.codeForm={airline:'${esc(c.airline)}',code:'${esc(c.code)}'};draw()">${c.named_type?"Change":"Name it"}</button>`}</td></tr>`; }).join("")}
-   </tbody></table></div>`;
-  const done = named.length ? `<details style="margin-top:10px"><summary class="muted" style="cursor:pointer;font-size:12.5px">${num(named.length)} code${named.length===1?"":"s"} you have named</summary>
-    <table style="margin-top:6px"><tbody>${named.map(n=>`<tr><td>${esc(n.airline)}</td><td><b style="font-family:ui-monospace,Menlo,monospace">${esc(n.code)}</b></td>
-      <td>${sw(n.type)} ${esc(n.label)} <span class="faint">${esc(n.type)}</span></td><td class="num muted">${ago(n.updated_at)}</td>
-      <td class="num"><button class="btn sm" onclick="deleteCode('${esc(n.airline)}','${esc(n.code)}')">Remove</button></td></tr>`).join("")}</tbody></table></details>` : "";
-  return anyCodeHtml()+list+done;
+  if(S.missing.has("admin_codes_seen")) return `<div class="empty">Run SQL part 46 in Supabase, then reload.</div>`;
+  const air=S.seenAir, L=codeLists(), other=[...new Set((S.sugg||[]).filter(x=>x.airline!==air).map(x=>x.airline))], f=S.anyCode||{};
+  const fold=(k,title,body)=>`<details style="margin-top:12px"${S.cdOpen===k?" open":""} ontoggle="if(this.open)S.cdOpen='${k}';else if(S.cdOpen==='${k}')S.cdOpen=''"><summary class="muted" style="cursor:pointer;font-size:13px;padding:6px 0">${title}</summary>${body}</details>`;
+  return `<div class="row-form" style="margin-bottom:10px"><label class="muted" style="font-size:13px" for="cdAir">Airline</label>
+      <select id="cdAir" onchange="S.seenAir=this.value;S.nm={};loadSeen()">${airlineChoices(air).map(a=>`<option${a===air?" selected":""}>${esc(a)}</option>`).join("")}</select>
+      <span class="muted" style="font-size:13px">${num(L.todo.length)} to name</span>
+      ${other.map(a=>`<button class="btn sm" onclick="S.seenAir='${esc(a)}';S.nm={};loadSeen()">A pilot named one at ${esc(a)}</button>`).join("")}</div>`
+   +(L.todo.length ? codeTable(L.todo,false) : `<div class="empty">${(S.seen||[]).length?"Nothing to name at "+esc(air)+".":"No rosters at "+esc(air)+" yet."}</div>`)
+   +fold("add","Name a code that isn't in the list",`<div class="row-form">
+      <input id="acCode" aria-label="Code" placeholder="CODE" maxlength="16" style="width:90px;text-transform:uppercase;font-family:ui-monospace,Menlo,monospace" value="${esc(f.code||"")}" oninput="S.anyCode.code=this.value">
+      <select id="acType" aria-label="Kind of day" onchange="S.anyCode.type=this.value">${CODE_TYPES.map(([k,l])=>`<option value="${k}"${(f.type||"ground")===k?" selected":""}>${esc(l)}</option>`).join("")}</select>
+      <input id="acLabel" aria-label="Name pilots read" placeholder="Name pilots read" style="flex:1;min-width:160px" value="${esc(f.label||"")}" oninput="S.anyCode.label=this.value">
+      <button class="btn sm primary" onclick="saveAnyCode()">Save for ${esc(air)}</button></div>`)
+   +(L.named.length?fold("named",`Already named (${num(L.named.length)})`,codeTable(L.named,true)):"")
+   +(L.sims.length?fold("sims",`Simulator slots (${num(L.sims.length)}), read by the app, no name needed`,`<div class="muted" style="font-size:12.5px;line-height:1.7;font-family:ui-monospace,Menlo,monospace">${L.sims.map(c=>esc(c.code)).sort().join(" · ")}</div>`):"")
+   +(L.off.length?fold("off",`Left out, not duty codes (${num(L.off.length)})`,`<div class="muted" style="font-size:12.5px;margin-bottom:6px">${air==="EK"?"From one pilot's private calendar. ":""}Nothing is removed from anybody's roster.</div><div class="row-form">${L.off.map(c=>crIgnored().has(air+"|"+c.code)?`<button class="btn sm" onclick="crIgnore('${esc(c.code)}',false)">${esc(c.code)} · put back</button>`:`<span class="tag">${esc(c.code)}</span>`).join("")}</div>`):"");
 }
-/* ---------- name any code ----------
-   Not only the ones the app could not read: a code a general rule read wrongly
-   (KJD as a hotel, by the "K + letters" rule) is fixed here the same way. */
-function anyCodeHtml(){
-  const f=S.anyCode||{};
-  return `<div class="row-form" style="margin-bottom:12px">
-    <select id="acAir" aria-label="Airline" onchange="S.anyCode.airline=this.value">${airlineChoices(f.airline||"").map(a=>`<option${a===f.airline?" selected":""}>${esc(a)}</option>`).join("")}</select>
-    <input id="acCode" placeholder="CODE" maxlength="16" style="width:90px;text-transform:uppercase;font-family:ui-monospace,Menlo,monospace" value="${esc(f.code||"")}" oninput="S.anyCode.code=this.value">
-    <select id="acType" aria-label="Type" onchange="S.anyCode.type=this.value">${CODE_TYPES.map(([k,l])=>`<option value="${k}"${(f.type||"ground")===k?" selected":""}>${esc(l)}</option>`).join("")}</select>
-    <input id="acLabel" placeholder="What the pilot reads" style="flex:1;min-width:160px" value="${esc(f.label||"")}" oninput="S.anyCode.label=this.value">
-    <button class="btn sm primary" onclick="saveAnyCode()">Name it</button></div>`;
-}
+function crIgnore(code, on){ const s=crIgnored(), k=S.seenAir+"|"+code; if(on) s.add(k); else s.delete(k); try{ localStorage.setItem(CR_IGNORE, JSON.stringify([...s])); }catch(e){} draw(); }
 async function saveAnyCode(){
-  const air=((document.getElementById("acAir")||{}).value||"").trim().toUpperCase(), code=((document.getElementById("acCode")||{}).value||"").trim().toUpperCase();
+  const air=S.seenAir, code=((document.getElementById("acCode")||{}).value||"").trim().toUpperCase();
   const type=(document.getElementById("acType")||{}).value, label=((document.getElementById("acLabel")||{}).value||"").trim();
-  if(!air||!code||!label){ alert("Airline, code and a name, please."); return; }
-  if(DEMO){ S.named=(S.named||[]).filter(n=>!(n.airline===air&&n.code===code)).concat([{airline:air,code,type,label,updated_at:new Date().toISOString()}]); S.anyCode={airline:air}; draw(); return; }
-  try{ await rpc("admin_code_set",{p_airline:air, p_code:code, p_type:type, p_label:label, p_about:null}); S.anyCode={airline:air}; await load(); }
+  if(!code||!label){ alert("A code and a name, please."); return; }
+  if(DEMO){ S.seen=(S.seen||[]).filter(n=>n.code!==code).concat([{code,kind:type,times:0,pilots:0,days:[],hours:[],named_type:type,named_label:label}]); S.anyCode={}; draw(); return; }
+  try{ await rpc("admin_code_set",{p_airline:air, p_code:code, p_type:type, p_label:label, p_about:null}); S.anyCode={}; await load(); }
   catch(e){ alert("Couldn't save: "+e.message); }
 }
-/* ---------- codes pilots named ---------- */
-function suggHtml(){
-  const rows=S.sugg||[];
-  if(!rows.length) return `<div class="empty">Nothing waiting. When a pilot names a code, it shows here.</div>`;
-  const tl=k=>(CODE_TYPES.find(t=>t[0]===k)||[k,k])[1];
-  return `<div class="scroll" style="max-height:420px"><table><thead><tr><th>Airline</th><th>Code</th><th>The pilot says</th><th>It was</th><th class="num">Pilots</th><th>Approve as</th><th></th></tr></thead><tbody>
-    ${rows.map(r=>{ const key=r.airline+"|"+r.code+"|"+r.type+"|"+r.label, e=S.sgEdit[key]||{type:r.type,label:r.label};
-      return `<tr><td>${esc(r.airline)}</td>
-      <td><b style="font-family:ui-monospace,Menlo,monospace">${esc(r.code)}</b>${r.locked?` <span title="Already in the list \u2014 a pilot asked to change it">\ud83d\udd12</span>`:""}${r.sample?`<br><span class="faint">${esc(r.sample)}</span>`:""}</td>
-      <td>${sw(r.type)} ${esc(r.label)}<br><span class="faint">${esc(r.pilot||"")} \u00b7 ${ago(r.last_at)}</span></td>
-      <td class="muted">${r.was_type?esc(tl(r.was_type))+(r.was_label&&r.was_label!==tl(r.was_type)?" \u00b7 "+esc(r.was_label):""):"unknown"}${r.named_type?`<br><span class="tag good">named: ${esc(r.named_label)}</span>`:""}</td>
-      <td class="num">${num(r.pilots)}</td>
-      <td><div class="row-form" style="margin:0">
-        <select aria-label="Type" onchange="(S.sgEdit['${esc(key)}']=S.sgEdit['${esc(key)}']||{type:'${esc(r.type)}',label:'${esc(r.label)}'}).type=this.value">${CODE_TYPES.map(([k,l])=>`<option value="${k}"${e.type===k?" selected":""}>${esc(l)}</option>`).join("")}</select>
-        <input aria-label="Name" value="${esc(e.label)}" style="min-width:130px" oninput="(S.sgEdit['${esc(key)}']=S.sgEdit['${esc(key)}']||{type:'${esc(r.type)}',label:'${esc(r.label)}'}).label=this.value"></div></td>
-      <td style="white-space:nowrap"><button class="btn sm primary" onclick="decideSugg('${esc(key)}',true)">Approve</button>
-        <button class="btn sm" onclick="decideSugg('${esc(key)}',false)">Reject</button></td></tr>`; }).join("")}
-  </tbody></table></div>`;
-}
-async function decideSugg(key, approve){
-  const r=(S.sugg||[]).find(x=>x.airline+"|"+x.code+"|"+x.type+"|"+x.label===key); if(!r) return;
-  const e=S.sgEdit[key]||{type:r.type,label:r.label};
-  if(approve && !String(e.label||"").trim()){ alert("Give it a name the pilot will read."); return; }
-  if(!approve && !confirm("Reject "+r.code+" for "+r.airline+"? The pilot keeps their own name on their phone; nobody else gets it.")) return;
-  if(DEMO){ S.sugg=S.sugg.filter(x=>!(x.airline===r.airline&&x.code===r.code));
-    if(approve) S.named=(S.named||[]).concat([{airline:r.airline,code:r.code,type:e.type,label:e.label,updated_at:new Date().toISOString()}]); draw(); return; }
-  try{ await rpc("admin_code_suggestion_set",{p_airline:r.airline, p_code:r.code, p_approve:!!approve, p_type:approve?e.type:null, p_label:approve?String(e.label).trim():null});
-       delete S.sgEdit[key]; await load(); }
-  catch(e2){ alert(/admin_code_suggestion_set|PGRST202|does not exist/.test(e2.message) ? "Run SQL part 43 first." : "Couldn't save: "+e2.message); }
-}
-async function saveCode(airline, code){
-  const type=(document.getElementById("cfType")||{}).value, label=((document.getElementById("cfLabel")||{}).value||"").trim();
-  if(!label){ alert("Give it a name the pilot will read."); return; }
-  if(DEMO){ const c=S.codes.find(x=>x.airline===airline&&x.code===code); if(c){ c.named_type=type; c.named_label=label; }
-    S.named=S.named.filter(n=>!(n.airline===airline&&n.code===code)).concat([{airline,code,type,label,updated_at:new Date().toISOString()}]); S.codeForm=null; draw(); return; }
-  try{ await rpc("admin_code_set",{p_airline:airline, p_code:code, p_type:type, p_label:label, p_about:null}); S.codeForm=null; await load(); }
-  catch(e){ alert("Couldn't save: "+e.message); }
+async function rejectSugg(code){
+  const r=suggFor(S.seenAir, code)[0]; if(!r) return;
+  if(!confirm("Reject “"+r.label+"” for "+code+"? The pilot keeps that name on their own phone; nobody else gets it.")) return;
+  if(!DEMO){ try{ await rpc("admin_code_suggestion_set",{p_airline:S.seenAir, p_code:code, p_approve:false, p_type:null, p_label:null}); }catch(e){ alert("Couldn't save: "+e.message); return; } }
+  S.sugg=S.sugg.filter(x=>!(x.airline===S.seenAir&&x.code===code)); delete S.nm[code]; draw();
 }
 async function deleteCode(airline, code){
-  if(!confirm("Remove "+code+" for "+airline+"? Phones keep the name they already have until the roster is imported again.")) return;
-  if(DEMO){ S.named=S.named.filter(n=>!(n.airline===airline&&n.code===code)); draw(); return; }
+  if(!confirm("Remove the name of "+code+" for "+airline+"? Phones keep the name they already have until the roster is imported again.")) return;
+  if(DEMO){ const c=S.seen.find(x=>x.code===code); if(c){ c.named_type=c.named_label=c.named_about=null; } draw(); return; }
   try{ await rpc("admin_code_delete",{p_airline:airline, p_code:code}); await load(); }catch(e){ alert(e.message); }
 }
-
-/* ---------- name your airline's codes (part 46) ----------
-   The code, what kind of day the app reads it as now, and where it appeared —
-   never the name an old version of the app gave it. */
-function seenHtml(){
-  if(S.missing.has("admin_codes_seen")) return `<div class="empty">Run SQL part 46 in Supabase, then reload.</div>`;
-  const all=S.seen||[], rows=all.filter(c=>S.seenAll || !c.named_label);
-  const tl=k=>(CODE_TYPES.find(t=>t[0]===k)||[k,k])[1];
-  const pick=`<div class="row-form" style="margin-bottom:10px">
-    <select aria-label="Airline" onchange="S.seenAir=this.value;S.nm={};loadSeen()">${airlineChoices(S.seenAir).map(a=>`<option${a===S.seenAir?" selected":""}>${esc(a)}</option>`).join("")}</select>
-    <label class="muted" style="font-size:12.5px;display:inline-flex;gap:6px;align-items:center"><input type="checkbox" ${S.seenAll?"checked":""} onchange="S.seenAll=this.checked;draw()"> Show the ones already named</label>
-    <span class="faint" style="font-size:12px">${num(all.filter(c=>c.named_label).length)} of ${num(all.length)} named</span></div>`;
-  if(!rows.length) return pick+`<div class="empty">${all.length?"Every code at "+esc(S.seenAir)+" has your name.":"No rosters at "+esc(S.seenAir)+" yet."}</div>`;
-  return pick+`<div class="scroll" style="max-height:560px"><table><thead><tr><th>Code</th><th>Read now as</th><th class="num">Seen</th><th>Where it appeared</th><th>Your name for it</th><th></th></tr></thead><tbody>
-    ${rows.map(c=>{ const e=S.nm[c.code]||{type:c.named_type||((c.kind&&c.kind!=="unknown")?c.kind:"ground"), label:c.named_label||"", about:c.named_about||""};
-      const days=(c.days||[]).slice().sort().reverse().slice(0,3).map(d=>esc(dshort(d))).join(" · ");
-      return `<tr><td><b style="font-family:ui-monospace,Menlo,monospace">${esc(c.code)}</b></td>
-      <td>${c.named_label?`<span class="tag good">${sw(c.named_type)} ${esc(c.named_label)}</span>`:`${sw(c.kind)} <span class="muted">${esc(tl(c.kind)||c.kind||"unknown")}</span>`}</td>
-      <td class="num">${num(c.times)}<br><span class="faint">${num(c.pilots)} pilot${+c.pilots===1?"":"s"}</span></td>
-      <td class="muted" style="font-size:12.5px">${days}${(c.hours||[]).length?`<br><span class="faint">${esc(c.hours.join(" · "))}</span>`:""}</td>
-      <td><div class="row-form" style="margin:0">
-        <select aria-label="Type of ${esc(c.code)}" onchange="nmSet('${esc(c.code)}','type',this.value)">${CODE_TYPES.map(([k,l])=>`<option value="${k}"${e.type===k?" selected":""}>${esc(l)}</option>`).join("")}</select>
-        <input aria-label="Name for ${esc(c.code)}" placeholder="What pilots read" value="${esc(e.label)}" style="min-width:170px" oninput="nmSet('${esc(c.code)}','label',this.value)"
-          onkeydown="if(event.key==='Enter')saveSeen('${esc(c.code)}')"></div>
-        <div class="row-form" style="margin:6px 0 0"><input aria-label="More about ${esc(c.code)} (optional)" placeholder="More about it (optional)" value="${esc(e.about)}" style="flex:1;min-width:200px" oninput="nmSet('${esc(c.code)}','about',this.value)"></div></td>
-      <td><button class="btn sm primary" onclick="saveSeen('${esc(c.code)}')">${c.named_label?"Update":"Save"}</button></td></tr>`; }).join("")}
-  </tbody></table></div>`;
-}
-function nmSet(code, k, v){ const c=(S.seen||[]).find(x=>x.code===code)||{};
-  S.nm[code]=S.nm[code]||{type:c.named_type||((c.kind&&c.kind!=="unknown")?c.kind:"ground"), label:c.named_label||"", about:c.named_about||""}; S.nm[code][k]=v; }
+function nmSet(code, k, v){ const c=codeLists(), x=c.todo.concat(c.named).find(y=>y.code===code)||{code}; S.nm[code]=S.nm[code]||codeRowStart(x); S.nm[code][k]=v; }
 async function loadSeen(){
   if(DEMO){ draw(); return; }
-  S.seen=await tryRpc("admin_codes_seen",{p_airline:S.seenAir||"AJX"},[]) || []; draw();
+  const air=S.seenAir||"AJX", rows=await tryRpc("admin_codes_seen",{p_airline:air},[]) || [];
+  if(air!==(S.seenAir||"AJX")) return;                 // another airline was picked meanwhile
+  S.seen=rows; draw();
 }
 async function saveSeen(code){
-  const c=(S.seen||[]).find(x=>x.code===code); if(!c) return;
-  const e=S.nm[code]||{type:c.named_type||c.kind||"ground", label:c.named_label||"", about:c.named_about||""};
-  const label=String(e.label||"").trim(), about=String(e.about||"").trim();
+  const c=codeLists(), x=c.todo.concat(c.named).find(y=>y.code===code); if(!x) return;
+  const e=S.nm[code]||codeRowStart(x), label=String(e.label||"").trim(), about=String(e.about||"").trim(), air=S.seenAir;
+  if(!CODE_TYPES.some(t=>t[0]===e.type)){ alert("Choose what kind of day "+code+" is."); return; }
   if(!label){ alert("Type the name pilots should read for "+code+"."); return; }
-  const type=CODE_TYPES.some(t=>t[0]===e.type) ? e.type : "ground";
-  if(DEMO){ Object.assign(c,{named_type:type, named_label:label, named_about:about}); delete S.nm[code]; draw(); return; }
-  try{ await rpc("admin_code_set",{p_airline:S.seenAir, p_code:code, p_type:type, p_label:label, p_about:about||null}); delete S.nm[code]; await loadSeen(); }
-  catch(err){ alert("Couldn't save: "+err.message); }
+  const had=suggFor(air,code).length;
+  if(!DEMO){ try{
+    if(had) await rpc("admin_code_suggestion_set",{p_airline:air, p_code:code, p_approve:true, p_type:e.type, p_label:label});
+    if(!had || about) await rpc("admin_code_set",{p_airline:air, p_code:code, p_type:e.type, p_label:label, p_about:about||null});
+  }catch(err){ alert("Couldn't save: "+err.message); return; } }
+  S.sugg=(S.sugg||[]).filter(s=>!(s.airline===air&&s.code===code));
+  const real=(S.seen||[]).find(y=>y.code===code), put={named_type:e.type, named_label:label, named_about:about||null};
+  if(real) Object.assign(real,put); else S.seen=(S.seen||[]).concat([{...x,...put}]);
+  (S.codes||[]).filter(y=>y.airline===air&&y.code===code).forEach(y=>Object.assign(y,put));
+  delete S.nm[code]; draw();
 }
 
 /* ---------- messages to pilots (part 48) ---------- */
@@ -1586,11 +1550,12 @@ function importOverlayHtml(){
       <button class="btn" onclick="S.imp=null;drawOverlay()" aria-label="Close">✕</button></div>
     <div class="bd"><div class="pane">${left}</div><div class="pane">${right}</div></div></div></div>`;
 }
-function nameFromImport(airline, code){
-  S.imp=null;
-  if(!S.codes.some(c=>c.airline===airline&&c.code===code)) S.codes.unshift({airline, code, times:1, pilots:1, labels:[], times_seen:[], guessed:0});
-  S.codeForm={airline, code}; draw();
-  const el=document.getElementById("hCodes"); if(el) el.scrollIntoView({behavior:"smooth", block:"start"});
+async function nameFromImport(airline, code){
+  S.imp=null; const air=airline||S.seenAir; if(air!==S.seenAir){ S.seenAir=air; S.nm={}; await loadSeen(); }
+  if(!(S.seen||[]).some(c=>c.code===code)) S.seen=[{code, kind:"unknown", times:1, pilots:1, days:[], hours:[]}].concat(S.seen||[]);
+  if(crIgnored().has(air+"|"+code)) crIgnore(code,false); else draw();
+  const row=[...document.querySelectorAll("tr[data-code]")].find(r=>r.dataset.code===code), el=row||document.getElementById("hCodes");
+  if(el){ el.scrollIntoView({behavior:"smooth", block:"center"}); const i=row&&row.querySelector("input"); if(i) i.focus({preventScroll:true}); }
 }
 
 /* ---------- logbook files ---------- */
@@ -2225,7 +2190,7 @@ function tabCount(k){
   try{
     if(k==="today"){ const d=needDone(); return new Set(needList().filter(n=>!d.has(needKey(n))).map(n=>n.g||n.t)).size; }
     if(k==="pilots") return gapTodo().length;
-    if(k==="rosters") return (S.codes||[]).length + (S.sugg||[]).length + (S.hotels||[]).filter(h=>h.status==="pending").length;
+    if(k==="rosters") return (S.codes||[]).filter(c=>!c.named_type && !notACode(c.airline,c) && !(S.sugg||[]).some(s=>s.airline===c.airline&&s.code===c.code)).length + (S.sugg||[]).length + (S.hotels||[]).filter(h=>h.status==="pending").length;
     if(k==="requests") return (S.requests||[]).filter(r=>r.status==="new").length + (S.lbhelp||[]).filter(h=>h.status==="new").length;
     if(k==="logbook") return (S.logbooks||[]).filter(l=>lbState(l)[0]==="Import failed").length;
     if(k==="usage") return (S.errors||[]).filter(b=>+b.pilots>=2).length;
@@ -2378,7 +2343,7 @@ function demoData(){
            {airline:"OMAN AIR",code:"X",times:9,pilots:1,first_seen:"2026-10-01",last_seen:"2026-10-30",guessed:0,labels:[],times_seen:[]},
            {airline:"AJX",code:"GSG",times:2,pilots:2,first_seen:"2026-11-03",last_seen:"2026-11-04",guessed:2,labels:["GROUND SCHOOL G"],times_seen:["09:00–17:00"],named_type:"ground",named_label:"Ground School G"}];
   S.named=[{airline:"AJX",code:"GSG",type:"ground",label:"Ground School G",updated_at:new Date(now-2*day).toISOString()}];
-  S.sugg=[{airline:"AJX",code:"KJD",type:"ground",label:"Kaizen day",was_type:"hotel",was_label:"Hotel",locked:false,sample:"Fri 9 Oct 09:00\u201318:00",pilots:2,pilot:"Alex Morgan",last_at:new Date(now-40*60000).toISOString()},
+  S.sugg=[{airline:"AJX",code:"SL2",type:"off",label:"Sick Leave",was_type:"unknown",was_label:"",locked:false,sample:"Sun 15 Nov",pilots:1,pilot:"Robin Hale",last_at:new Date(now-7*day).toISOString()},{airline:"AJX",code:"KJD",type:"ground",label:"Kaizen day",was_type:"hotel",was_label:"Hotel",locked:false,sample:"Fri 9 Oct 09:00\u201318:00",pilots:2,pilot:"Alex Morgan",last_at:new Date(now-40*60000).toISOString()},
     {airline:"AJX",code:"SB3",type:"ground",label:"Office standby",was_type:"standby",was_label:"Standby",locked:true,sample:"Sat 10 Oct 06:00\u201312:00",pilots:1,pilot:"Kenji Sato",last_at:new Date(now-3*3600000).toISOString()}];
   S.imports=[{user_id:"p11",at:new Date(now-31*min).toISOString(),pilot:"Jonas Berg",airline:"UX",parser:"PORTRI",month:"2026-10",rows_in:0,duties_out:0,flights:0,unknown:0,blank_days:31,report_id:91},
              {user_id:"p5",at:new Date(now-9*min).toISOString(),pilot:"Priya Nair",airline:"AJX",parser:"CIS",month:"2026-11",rows_in:31,duties_out:31,flights:12,unknown:0,blank_days:0,report_id:92},
@@ -2388,7 +2353,8 @@ function demoData(){
      reason:"No date column was found, so its rows can't be placed in your logbook.",bytes:412000,app_tag:"R167",status:"new",reply:null,
      created_at:new Date(now-2*min).toISOString(),updated_at:new Date(now-2*min).toISOString()}];
   S.airlines=[{airline:"AJX"},{airline:"UX"},{airline:"EXAMPLE AIRWAYS"}];
-  S.seen=[{code:"OFF1",kind:"off",times:212,pilots:9,first_day:"2026-08-01",last_day:"2026-11-30",days:["2026-11-29","2026-11-30","2026-11-27"],hours:[]},
+  S.seen=[{code:"SL2",kind:"unknown",times:5,pilots:3,days:["2026-11-29","2026-11-15"],hours:[]},{code:"ZZ9",kind:"unknown",times:2,pilots:1,days:["2026-11-02"],hours:["10:00–12:00"]},{code:"S0421",kind:"sim",times:4,pilots:4,days:["2026-11-12"],hours:["10:00–14:40"]},{code:"S0122",kind:"sim",times:2,pilots:2,days:["2026-11-13"],hours:["11:00–16:00"]},
+          {code:"OFF1",kind:"off",times:212,pilots:9,first_day:"2026-08-01",last_day:"2026-11-30",days:["2026-11-29","2026-11-30","2026-11-27"],hours:[]},
           {code:"SB2",kind:"standby",times:41,pilots:7,first_day:"2026-08-03",last_day:"2026-11-21",days:["2026-11-21","2026-11-04"],hours:["06:00–18:00"]},
           {code:"OMBE",kind:"sim",times:6,pilots:4,first_day:"2026-09-14",last_day:"2026-11-12",days:["2026-11-12","2026-10-14"],hours:["09:00–13:00"]},
           {code:"GSD",kind:"ground",times:11,pilots:6,first_day:"2026-10-25",last_day:"2026-11-08",days:["2026-11-08","2026-10-25"],hours:["15:00–18:00"]},
