@@ -1599,15 +1599,19 @@ function pickDeliver(helpId, uid){
 }
 async function sendDeliver(helpId, uid, fname, text){
   let doc=null; try{ doc=JSON.parse(text); }catch(e){ alert("That isn't a logbook file (not JSON)."); return; }
-  const rows=Array.isArray(doc) ? doc : (doc && Array.isArray(doc.entries) ? doc.entries : null);
+  const swap=doc && doc.swap && Array.isArray(doc.swap.entries) ? doc.swap : null, drop=(swap&&Array.isArray(swap.drop)) ? swap.drop : [];
+  const rows=swap ? swap.entries : Array.isArray(doc) ? doc : (doc && Array.isArray(doc.entries) ? doc.entries : null);
   if(!rows || !rows.length){ alert("There are no logbook entries in it."); return; }
-  const h=(S.lbhelp||[]).find(x=>x.id===helpId)||{}, pilot=h.pilot||"this pilot";
+  const h=(S.lbhelp||[]).find(x=>x.id===helpId)||{}, pl=(S.pilots||[]).find(p=>p.id===uid)||{}, pilot=h.pilot||pl.pilot||"this pilot";
+  // a file made for one pilot never goes into another's logbook
+  if(doc && doc.for && String(uid).slice(0,8)!==String(doc.for)){ alert("This file was made for another pilot. Nothing was sent."); return; }
   const block=Math.round(rows.reduce((a,e)=>a+((e&&!e.sim)?(+e.block||0):0),0)), sims=rows.filter(e=>e&&e.sim).length;
   const hm=num(Math.floor(block/60))+":"+String(block%60).padStart(2,"0");
   if(!confirm(`Put ${num(rows.length)} entries (${num(rows.length-sims)} flights, ${num(sims)} simulator) — ${hm} — into ${pilot}'s logbook?\n\n`
-    +`Their app adds them the next time it opens (R213 or later). Nothing already in their logbook is changed or removed, and they can take these out again in one tap.`)) return;
+    +(swap ? `Their app puts them in the next time it opens (R221 or later). ${num(drop.length)} wrong entr${drop.length===1?"y":"ies"} there now ${drop.length===1?"is":"are"} replaced. A copy is saved first, and they can undo it in one tap.`
+    : `Their app adds them the next time it opens (R213 or later). Nothing already in their logbook is changed or removed, and they can take these out again in one tap.`))) return;
   const name=String(doc.from||h.name||fname||"").slice(0,200);
-  let data=JSON.stringify({kind:"rosterview-logbook", version:2, from:name, entries:rows});
+  let data=JSON.stringify(swap ? {kind:"rosterview-logbook", version:3, from:name, swap:{entries:rows, drop}} : {kind:"rosterview-logbook", version:2, from:name, entries:rows});
   if(DEMO){ (S.dlv=S.dlv||[]).unshift({user_id:uid, n:rows.length, block_min:block, status:"waiting", created_at:new Date().toISOString()}); draw(); return; }
   try{
     if(data.length>3000000 && typeof CompressionStream!=="undefined"){        // the app reads "gz1:" (packed) as well
@@ -2142,6 +2146,7 @@ function drawSide(){
         <div><b style="${+i.errors_7d?"color:var(--bad-ink)":""}">${num(i.errors_7d)}</b><span>errors in 7 days</span></div>
       </div>
       <div class="row-form" style="margin:10px 0 4px"><button class="btn sm primary" onclick="openMail()">✉︎ Welcome email</button>
+        <button class="btn sm" onclick="pickDeliver(null,'${esc(P.id)}')" title="Their app adds it the next time it opens">Put a logbook in…</button> ${dlvLine(P.id)}
         <button class="btn sm${(P.flags||{}).founder?" primary":""}" onclick="toggleFounder('${esc(P.id)}')" title="Free for life once Pro exists">${(P.flags||{}).founder?"★ Founder pilot · free for life":"☆ Make founder"}</button>
         <span class="faint" style="font-size:12px">${(m=>m?`Copied for them ${ago(m.at)}`:(i.email?"Asks how you can help, shows what's coming in 1.0.6":"No email on this account"))(mailSent(P.id))}</span></div>`);
   const mo=(P.months||[])[P.mi||0], pg=mo&&pageFor(P,mo.month), rp=pg&&(P.rep||{})[pg.id];
