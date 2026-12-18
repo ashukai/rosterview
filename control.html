@@ -881,10 +881,37 @@ function aiHtml(){
     <td class="num">${+p.failed?`<span class="tag warn">${num(p.failed)}</span>`:"–"}</td>
     <td>${+p.confirmed?`<span class="tag good">${num(p.confirmed)} right</span> `:""}${+p.wrong?`<span class="tag bad">${num(p.wrong)} wrong</span>`:""}${!+p.confirmed&&!+p.wrong?`<span class="faint">–</span>`:""}</td>
     <td class="num">${usd(aiCost("sonnet",p.in_tokens,p.out_tokens))}<br><span class="faint">at most</span></td><td class="num muted">${ago(p.last_at)}</td></tr>`).join("")}</tbody></table></div>`;
+  out+=aiReadsHtml(A);
   if(L.length) out+=`<h3 style="margin:16px 0 6px;font-size:15px">Roster readings by airline</h3><div class="scroll"><table class="compact"><thead><tr><th>Airline</th><th class="num">Readings</th><th class="num">Worked</th><th class="num">Pilots</th><th class="num">Backup for the app's reader</th><th>Pilots said</th></tr></thead><tbody>
   ${L.map(a=>`<tr><td><b>${esc(a.airline)}</b></td><td class="num">${num(a.reads)}</td><td class="num">${+a.reads?Math.round(100*(+a.ok||0)/a.reads)+"%":"–"}</td><td class="num">${num(a.pilots)}</td><td class="num">${num(a.fallback)}</td>
     <td>${+a.confirmed?`<span class="tag good">${num(a.confirmed)} right</span> `:""}${+a.wrong?`<span class="tag bad">${num(a.wrong)} wrong</span>`:""}</td></tr>`).join("")}</tbody></table></div>`;
   return out+aiFoot();
+}
+/* EVERY READING, AND WHAT IT WAS FOR (Aya, 18 Dec 2026: "should be seen what was AI used
+   for"). From SQL part 70; before it is run the list says so. */
+function aiWhy(r){
+  const w=String(r.why||""), d=+r.days||0, f=+r.flights||0;
+  const T={
+    picture:"Roster screenshot: the app's own reader reads web pages and PDFs, not pictures",
+    pdf:"Roster PDF the app's own reader couldn't open", pdf_unknown:"Roster PDF with no table the reader knows", pdf_scan:"Scanned roster PDF (a picture inside)",
+    gaps:`Filled what the reader left empty${d?`: ${d} day${d===1?"":"s"}`:""}${f?`, ${f} flight${f===1?"":"s"}`:""} (unnamed codes, blank days)`,
+    learn:"Learning a new airline's layout (its first 10 pilots)",
+    "logbook-columns":"Old logbook file: worked out which column is which",
+    "logbook-pages":`Logbook pages from photos${f?`: ${f} flights`:""}`};
+  let t=T[w] || (r.job==="logbook" ? "Old logbook" : "Whole roster read: no reader for this airline yet");
+  if(r.careful) t+=" · a careful second reading the pilot asked for";
+  return t;
+}
+function aiReadsHtml(A){
+  if(!Array.isArray(A.reads)) return `<h3 style="margin:16px 0 6px;font-size:15px">Every reading</h3><div class="empty">Run SQL part 70 to see what each reading was for.</div>`;
+  if(!A.reads.length) return "";
+  return `<h3 style="margin:16px 0 6px;font-size:15px">Every reading</h3><div class="cap" style="margin-bottom:6px">Newest first. A failed one is usually tried again at once with the stronger model.</div>
+  <div class="scroll" style="max-height:50vh"><table class="compact"><thead><tr><th>When</th><th>Pilot</th><th>What it was for</th><th>Model</th><th>Result</th></tr></thead><tbody>
+  ${A.reads.map(r=>`<tr class="tap" onclick="openPilot('${esc(r.id)}')"><td class="muted" style="white-space:nowrap">${ago(r.at)}</td>
+    <td><span class="who">${esc(r.pilot)}</span> <span class="faint">${esc(r.airline||"")}</span></td>
+    <td>${esc(aiWhy(r))}</td><td class="muted">${esc(String(r.model||"?").replace(/^claude-/,"").replace(/-\d.*$/,""))}</td>
+    <td>${r.ok?`<span class="tag good">worked</span>`:`<span class="tag warn">failed</span>`}${r.confirmed?` <span class="tag good">pilot: right</span>`:""}${r.wrong?` <span class="tag bad">pilot: wrong ${esc(r.wrong)}</span>`:""}</td></tr>`).join("")}
+  </tbody></table></div>`;
 }
 function aiFoot(){ return `<div class="faint" style="font-size:12px;margin-top:10px">Cost is an estimate from the tokens at list prices per million: Haiku $0.10 in / $0.50 out, Sonnet $2 / $10, Opus $4 / $20. The real bill is in the <a href="https://console.anthropic.com/settings/usage" target="_blank" rel="noopener">Anthropic Console</a>. Limits: 10 roster and 40 logbook readings per pilot a day, ${num(AI_CAP)} readings a month for everyone.</div>`; }
 /* ---------- THE GOAL (15 Dec 2026, the owner's: 500 users and 200 paying by the end
@@ -1138,7 +1165,7 @@ function pilotsTable(rows){
       <td><span class="tag${isBehind(p,cur)?" warn":""}"${isBehind(p,cur)?` title="Behind: most pilots are on ${esc(vlabel("R"+[...cur].sort((a,b)=>b-a)[1===cur.size?0:1]))} or newer"`:""}>${esc(vlabel(p.app_tag))}</span></td>
       <td class="num">${+p.months?num(p.months):`<span class="tag warn">none</span>`}</td>
       <td>${im?`<a href="#" onclick="event.stopPropagation();openImport(${im.report_id?+im.report_id:"null"},'${esc(im.user_id)}','${esc(im.month||"")}');return false">${esc(im.month||"?")}</a>
-          ${+im.blank_days?`<span class="tag warn">${num(im.blank_days)} unread</span>`:""}${+im.unknown?`<span class="tag bad" title="Open the pilot: the codes are listed at the top">${num(im.unknown)} unknown</span>`:""}${!+im.blank_days&&!+im.unknown?`<span class="tag good">clean</span>`:""}
+          ${+im.blank_days?`<span class="tag warn">${num(im.blank_days)} unread</span>`:""}${+im.unknown?`<a href="#" class="tag bad" style="text-decoration:none" title="Open this import: the days with the codes, and Name it" onclick="event.stopPropagation();openImport(${im.report_id?+im.report_id:"null"},'${esc(im.user_id)}','${esc(im.month||"")}');return false">${num(im.unknown)} unknown</a>`:""}${!+im.blank_days&&!+im.unknown?`<span class="tag good">clean</span>`:""}
           <span class="faint">· ${num(im.duties_out)} duties · ${ago(im.at)}</span>`:`<span class="faint">–</span>`}</td>
       <td class="num">${+p.log_entries?`<span class="tag good">${num(p.log_entries)}</span>`:`<span class="faint">no</span>`}</td>
       <td class="num">${+p.errors_7d?`<span class="tag bad">${num(p.errors_7d)}</span>`:"–"}</td></tr>`; }).join("")}
@@ -1503,6 +1530,14 @@ async function openImport(id, user, month){
   }catch(e){ S.imp.err=e.message; }
   draw();
 }
+/* A code that was unknown on an old import but has a name now (Aya, 18 Dec 2026: "2 unknown"
+   on a pilot whose SL2 had been named the day after his import). */
+function namedSince(airline, code){
+  const A=String(airline||"").toUpperCase(), C=String(code||"").toUpperCase();
+  const c=(S.codes||[]).find(y=>String(y.airline||"").toUpperCase()===A && String(y.code||"").toUpperCase()===C && y.named_type)
+       || (S.seen||[]).find(y=>String(y.code||"").toUpperCase()===C && y.named_type && (!y.airline || String(y.airline).toUpperCase()===A));
+  return c ? (c.named_label||c.named_type) : "";
+}
 /* Day by day, every day of the month: what the app read, and why a day with
    nothing on it is not necessarily a blank (a flight landing, a layover). */
 function daysListHtml(items, ym, airline){
@@ -1528,7 +1563,8 @@ function daysListHtml(items, ym, airline){
           <span class="tag ${x.type==="unknown"?"bad":(x.guessed?"warn":"")}">${esc(x.type||"?")}</span>
           <b>${esc(x.code||x.no||"")}</b> <span class="muted">${esc(x.label||((x.from||"")+(x.to?"–"+x.to:"")))}</span>
           <span class="faint">${esc([x.start||x.dep, x.end||x.arr].filter(Boolean).join("–"))}</span>
-          ${(x.type==="unknown"||x.guessed)&&x.code?`<button class="btn sm" onclick="nameFromImport('${esc(airline||"")}','${esc(String(x.code).toUpperCase())}')">Name it</button>`:""}</div>`).join("")}</div></div>`; }).join("")};
+          ${(x.type==="unknown"||x.guessed)&&x.code?(()=>{ const nm=namedSince(airline, x.code); return nm?`<span class="tag good" title="Named after this import; their next import shows it">named since: ${esc(nm)}</span>`
+            :`<button class="btn sm" onclick="nameFromImport('${esc(airline||"")}','${esc(String(x.code).toUpperCase())}')">Name it</button>`; })():""}</div>`).join("")}</div></div>`; }).join("")};
 }
 function importOverlayHtml(){
   const I=S.imp, R=I.rep;
@@ -1561,8 +1597,12 @@ async function nameFromImport(airline, code){
 /* ---------- logbook files ---------- */
 const LBH_WORD={new:"New", working:"Working on it", ready:"Ready — it imports now", closed:"Closed"};
 function lbhelpHtml(){
-  const rows=S.lbhelp||[]; if(!rows.length) return `<div class="empty">No logbook files waiting.</div>`;
-  return `<div class="scroll" style="max-height:420px"><table><thead><tr><th>Pilot</th><th>File</th><th>Why it failed</th><th class="num">Sent</th><th>Status and reply</th></tr></thead><tbody>
+  /* Closed ones leave the list (Aya, 18 Dec 2026); a button shows them again. */
+  const all=S.lbhelp||[]; if(!all.length) return `<div class="empty">No logbook files waiting.</div>`;
+  const done=all.filter(h=>h.status==="closed"), rows=S.lbhShowDone ? all : all.filter(h=>h.status!=="closed");
+  const chip=done.length?`<div class="row-form" style="margin-bottom:10px"><button class="btn sm" onclick="S.lbhShowDone=!S.lbhShowDone;draw()">${S.lbhShowDone?"Hide the "+num(done.length)+" closed":"Show "+num(done.length)+" closed"}</button></div>`:"";
+  if(!rows.length) return chip+`<div class="empty">Nothing open. Every file is closed.</div>`;
+  return chip+`<div class="scroll" style="max-height:420px"><table><thead><tr><th>Pilot</th><th>File</th><th>Why it failed</th><th class="num">Sent</th><th>Status and reply</th></tr></thead><tbody>
     ${rows.map(h=>`<tr><td><span class="who" style="cursor:pointer" onclick="openPilot('${esc(h.user_id)}')">${esc(h.pilot)}</span> <span class="faint">${esc(h.airline)}</span><br><span class="faint">${esc(h.email||"")}</span></td>
       <td><a href="#" onclick="event.preventDefault();downloadLbh('${esc(h.id)}','${esc(h.name||"logbook.csv")}')">${esc(h.name||"file")}</a><br>
         <span class="faint">${esc(h.format||"?")} · ${num(Math.round((+h.bytes||0)/1024))} KB · ${esc(vlabel(h.app_tag))}</span></td>
@@ -2317,6 +2357,7 @@ function demoData(){
     pilots:[{id:"p3",pilot:"Marta Ruiz",airline:"EXAMPLE AIR",roster:22,logbook:0,failed:1,confirmed:9,wrong:1,pages:0,in_tokens:80000,out_tokens:46000,last_at:new Date(now-2*3600000).toISOString()},
             {id:"p6",pilot:"Lena Novak",airline:"EXAMPLE AIR",roster:4,logbook:17,failed:1,confirmed:2,wrong:0,pages:212,in_tokens:70000,out_tokens:66000,last_at:new Date(now-26*3600000).toISOString()},
             {id:"p8",pilot:"Omar Haddad",airline:"EXAMPLE AIRWAYS",roster:11,logbook:2,failed:0,confirmed:6,wrong:0,pages:0,in_tokens:43000,out_tokens:25000,last_at:new Date(now-3*day).toISOString()}],
+    reads:[{at:new Date(now-2*3600e3).toISOString(),id:"p5",pilot:"Priya Nair",airline:"EXAMPLE AIR",job:"roster",model:"claude-haiku-5-5",ok:true,why:"gaps",days:2,flights:0},{at:new Date(now-26*3600e3).toISOString(),id:"p11",pilot:"Jonas Berg",airline:"EXAMPLE AIRWAYS",job:"roster",model:"claude-haiku-5-5",ok:true,why:"picture",days:31,flights:9,confirmed:true},{at:new Date(now-30*3600e3).toISOString(),id:"p2",pilot:"Marta Ruiz",airline:"EXAMPLE AIR",job:"logbook",model:"claude-haiku-5-5",ok:false,why:"logbook-columns"},{at:new Date(now-30*3600e3+60e3).toISOString(),id:"p2",pilot:"Marta Ruiz",airline:"EXAMPLE AIR",job:"logbook",model:"claude-sonnet-5-5",ok:true,why:"logbook-columns"}],
     airlines:[{airline:"EXAMPLE AIR",reads:61,ok:58,pilots:5,confirmed:22,wrong:2,fallback:0},{airline:"EXAMPLE AIRWAYS",reads:38,ok:35,pilots:3,confirmed:14,wrong:1,fallback:0},{airline:"EXAMPLE JET",reads:14,ok:12,pilots:6,confirmed:5,wrong:0,fallback:14}]};
   S.slow=[{what:"Logbook: route map",times:6,pilots:2,typical_ms:830,worst_ms:2100,versions:"R193",last_at:new Date(now-5*3600000).toISOString(),who:[{id:"p0",pilot:"Sam Taylor",worst:2100,times:4,roster:"420",log:"912"},{id:"p3",pilot:"Marta Ruiz",worst:700,times:2,roster:"95",log:"140"}]}];
   // a pilot from an airline we haven't built, who joined yesterday and answered the question
