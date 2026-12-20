@@ -904,6 +904,20 @@ function aiWhy(r){
   if(r.careful) t+=" · a careful second reading the pilot asked for";
   return t;
 }
+/* SQL part 73 (20 Dec 2026): why the server said no to a reading, in plain words. */
+function aiFailWhy(r){
+  if(r.ok || !r.failed_why) return "";
+  const n=+r.bad||0, d=+r.days||0;
+  const T={error:`the AI didn't answer${r.failed_note?` (${r.failed_note})`:""}`,
+    refused:"the AI declined this page",
+    cut_off:"the answer was too long and got cut off",
+    no_answer:"the answer wasn't in the expected shape",
+    no_days:"no days found on the page",
+    unreadable:`too many rows unreadable${n?`: ${n}${d?` (of ${d} days)`:""}`:""}`,
+    months:"days spread over more than two months",
+    wrong_month:"not the month the pilot picked"};
+  return T[r.failed_why]||r.failed_why;
+}
 function aiReadsHtml(A){
   if(!Array.isArray(A.reads)) return `<h3 style="margin:16px 0 6px;font-size:15px">Every reading</h3><div class="empty">Run SQL part 70 to see what each reading was for.</div>`;
   if(!A.reads.length) return "";
@@ -912,7 +926,7 @@ function aiReadsHtml(A){
   ${A.reads.map(r=>`<tr class="tap" onclick="openPilot('${esc(r.id)}')"><td class="muted" style="white-space:nowrap">${ago(r.at)}</td>
     <td><span class="who">${esc(r.pilot)}</span> <span class="faint">${esc(r.airline||"")}</span></td>
     <td>${esc(aiWhy(r))}</td><td class="muted">${esc(String(r.model||"?").replace(/^claude-/,"").replace(/-\d.*$/,""))}</td>
-    <td>${r.ok?`<span class="tag good">worked</span>`:`<span class="tag warn">failed</span>`}${r.confirmed?` <span class="tag good">pilot: right</span>`:""}${r.wrong?` <span class="tag bad">pilot: wrong ${esc(r.wrong)}</span>`:""}</td></tr>`).join("")}
+    <td>${r.ok?`<span class="tag good">worked</span>`:`<span class="tag warn">failed</span>${aiFailWhy(r)?`<div class="faint" style="font-size:12px;margin-top:2px">${esc(aiFailWhy(r))}</div>`:""}`}${r.confirmed?` <span class="tag good">pilot: right</span>`:""}${r.wrong?` <span class="tag bad">pilot: wrong ${esc(r.wrong)}</span>`:""}</td></tr>`).join("")}
   </tbody></table></div>`;
 }
 function aiFoot(){ return `<div class="faint" style="font-size:12px;margin-top:10px">Cost is an estimate from the tokens at list prices per million: Haiku $0.10 in / $0.50 out, Sonnet $2 / $10, Opus $4 / $20. The real bill is in the <a href="https://console.anthropic.com/settings/usage" target="_blank" rel="noopener">Anthropic Console</a>. Limits: 10 roster and 40 logbook readings per pilot a day, ${num(AI_CAP)} readings a month for everyone.</div>`; }
@@ -2390,7 +2404,7 @@ function demoData(){
     pilots:[{id:"p3",pilot:"Marta Ruiz",airline:"EXAMPLE AIR",roster:22,logbook:0,failed:1,confirmed:9,wrong:1,pages:0,in_tokens:80000,out_tokens:46000,last_at:new Date(now-2*3600000).toISOString()},
             {id:"p6",pilot:"Lena Novak",airline:"EXAMPLE AIR",roster:4,logbook:17,failed:1,confirmed:2,wrong:0,pages:212,in_tokens:70000,out_tokens:66000,last_at:new Date(now-26*3600000).toISOString()},
             {id:"p8",pilot:"Omar Haddad",airline:"EXAMPLE AIRWAYS",roster:11,logbook:2,failed:0,confirmed:6,wrong:0,pages:0,in_tokens:43000,out_tokens:25000,last_at:new Date(now-3*day).toISOString()}],
-    reads:[{at:new Date(now-2*3600e3).toISOString(),id:"p5",pilot:"Priya Nair",airline:"EXAMPLE AIR",job:"roster",model:"claude-haiku-5-5",ok:true,why:"gaps",days:2,flights:0},{at:new Date(now-26*3600e3).toISOString(),id:"p11",pilot:"Jonas Berg",airline:"EXAMPLE AIRWAYS",job:"roster",model:"claude-haiku-5-5",ok:true,why:"picture",days:31,flights:9,confirmed:true},{at:new Date(now-30*3600e3).toISOString(),id:"p2",pilot:"Marta Ruiz",airline:"EXAMPLE AIR",job:"logbook",model:"claude-haiku-5-5",ok:false,why:"logbook-columns"},{at:new Date(now-30*3600e3+60e3).toISOString(),id:"p2",pilot:"Marta Ruiz",airline:"EXAMPLE AIR",job:"logbook",model:"claude-sonnet-5-5",ok:true,why:"logbook-columns"}],
+    reads:[{at:new Date(now-40*60e3).toISOString(),id:"p11",pilot:"Jonas Berg",airline:"EXAMPLE AIRWAYS",job:"roster",model:"claude-sonnet-5-5",ok:false,why:"picture",careful:true,days:31,flights:12,failed_why:"unreadable",bad:9},{at:new Date(now-41*60e3).toISOString(),id:"p11",pilot:"Jonas Berg",airline:"EXAMPLE AIRWAYS",job:"roster",model:"claude-haiku-5-5",ok:true,why:"picture",days:31,flights:13,wrong:"codes"},{at:new Date(now-2*3600e3).toISOString(),id:"p5",pilot:"Priya Nair",airline:"EXAMPLE AIR",job:"roster",model:"claude-haiku-5-5",ok:true,why:"gaps",days:2,flights:0},{at:new Date(now-26*3600e3).toISOString(),id:"p11",pilot:"Jonas Berg",airline:"EXAMPLE AIRWAYS",job:"roster",model:"claude-haiku-5-5",ok:true,why:"picture",days:31,flights:9,confirmed:true},{at:new Date(now-30*3600e3).toISOString(),id:"p2",pilot:"Marta Ruiz",airline:"EXAMPLE AIR",job:"logbook",model:"claude-haiku-5-5",ok:false,why:"logbook-columns"},{at:new Date(now-30*3600e3+60e3).toISOString(),id:"p2",pilot:"Marta Ruiz",airline:"EXAMPLE AIR",job:"logbook",model:"claude-sonnet-5-5",ok:true,why:"logbook-columns"}],
     airlines:[{airline:"EXAMPLE AIR",reads:61,ok:58,pilots:5,confirmed:22,wrong:2,fallback:0},{airline:"EXAMPLE AIRWAYS",reads:38,ok:35,pilots:3,confirmed:14,wrong:1,fallback:0},{airline:"EXAMPLE JET",reads:14,ok:12,pilots:6,confirmed:5,wrong:0,fallback:14}]};
   S.slow=[{what:"Logbook: route map",times:6,pilots:2,typical_ms:830,worst_ms:2100,versions:"R193",last_at:new Date(now-5*3600000).toISOString(),who:[{id:"p0",pilot:"Sam Taylor",worst:2100,times:4,roster:"420",log:"912"},{id:"p3",pilot:"Marta Ruiz",worst:700,times:2,roster:"95",log:"140"}]}];
   // a pilot from an airline we haven't built, who joined yesterday and answered the question
