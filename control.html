@@ -2014,14 +2014,20 @@ function airlinePretty(a){
 function mailKindFor(P){
   const i=P.info||{};
   if(+i.months>0 || (P.months||[]).length) return "welcome";
+  if(mailTried(P)) return "retry";
   return MAIL_READS.has(String(i.airline||"").toUpperCase()) ? "help" : "founder";
 }
-const MAIL_KINDS=[["founder","Founder pilot"],["help","Help with the roster"],["welcome","Welcome, roster in"]];
+const MAIL_KINDS=[["founder","Founder pilot"],["help","Help with the roster"],["retry","Welcome, sorry: try again"],["welcome","Welcome, roster in"]];
+/* TRIED, DIDN'T WORK (Alen, 21 Dec 2026, after David's import was lost: "make this email in
+   control panel for people who dont have roster in. so there should be welcome, and this email
+   inside"). Picked by itself for someone with no roster who has tried to import. */
+function mailTried(P){ const id=P&&P.id; if(!id) return false;
+  return (S.events||[]).some(e=>e.user_id===id && /^(import|ai_read|portal_open)/.test(String(e.kind||""))) || !!(P.info&&+P.info.ai_reads); }
 /* PILOT OR CABIN CREW (Alen, 20 Dec 2026: "recently I had cabin crew join us. rewrite email
    depending if person choose pilot or cabin crew. add screenshots from Wrapped in email").
    The job comes from the rank they chose at sign-up (isCabinP, the same rule as the app);
-   no rank = pilot. Aya can switch it in the email window. Cabin crew get no Wrapped:
-   Wrapped is made from the Logbook, and cabin crew have none. */
+   no rank = pilot. Aya can switch it in the email window. Since R231 cabin crew have a
+   Wrapped made from the roster, so they get the Wrapped part too, in their own words. */
 function mailRoleFor(P){ const row=(S.pilots||[]).find(x=>x.id===P.id)||{}; return (isCabinP(P.info)||isCabinP(row)) ? "cabin" : "pilot"; }
 function mailRank(P){ const row=(S.pilots||[]).find(x=>x.id===P.id)||{}; return String((P.info&&P.info.rank)||row.rank||"").trim(); }
 const mailKinds=role=>MAIL_KINDS.map(([k,l])=>[k, k==="founder"&&role==="cabin" ? "Founding crew member" : l]);
@@ -2075,6 +2081,25 @@ function mailParts(kind, i, o){
         ${step(2,`Sign in on ${AL}'s own page, as you always do. RosterView never sees your password.`)}
         ${step(3,`Tap <b>Import this roster</b> at the bottom of the page. Your month appears in colour.`)}`}</table>
       ${p(`Stuck somewhere? Reply with a screenshot of what you see and we'll sort it out.`)}`;
+  } else if(kind==="retry"){
+    const own=MAIL_READS.has(String(i.airline||"").toUpperCase());
+    subject=`Welcome to RosterView. Sorry your roster didn't come in`;
+    pre=`That was on our side. It's fixed, and here's how to bring your roster in now.`;
+    body=`${p(`Hi ${first},`)}${me}
+      ${p(`We saw that you tried to bring your roster in, and it didn't work. We're sorry: that was on our side, not yours, and we've fixed it. Could you try once more?`)}
+      <table role="presentation" width="100%" style="border-collapse:collapse;margin:0 0 6px">
+        ${own && how==="pdf" ? `
+        ${step(1,`In your crew portal, save your roster as a PDF.`)}
+        ${step(2,`Open RosterView and tap <b>Choose the PDF</b>.`)}
+        ${step(3,`Pick the file. Your month appears in colour.`)}` : own ? `
+        ${step(1,`Open RosterView and tap <b>Open my roster page</b>.`)}
+        ${step(2,`Sign in on ${AL}'s own page, as you always do. RosterView never sees your password.`)}
+        ${step(3,`Tap <b>Import this roster</b> at the bottom of the page. Your month appears in colour.`)}` : `
+        ${step(1,`Take a screenshot of your month, or save it as a PDF.`)}
+        ${step(2,`Open RosterView, tap <b>Import</b> and choose it.`)}
+        ${step(3,`When your month shows, check it and tap <b>Looks right, bring it in</b>.`)}`}</table>
+      ${p(own ? `Still stuck? Reply with a screenshot of what you see and we'll sort it out.`
+              : `If a duty code isn't right after that, just reply with the code and what it means. We'll put it right for you and for everyone at ${AL}.`)}`;
   } else {
     subject=`Welcome to RosterView`;
     pre=`Your roster is in. How can we help?`;
@@ -2084,9 +2109,12 @@ function mailParts(kind, i, o){
   const pair=(l,r)=>`<table role="presentation" width="100%" style="border-collapse:collapse"><tr>
       <td width="50%" valign="top" style="padding:0 6px 12px 0">${l}</td><td width="50%" valign="top" style="padding:0 0 12px 6px">${r}</td></tr></table>`;
   const shot=(f,alt)=>`<img src="${MAIL_IMG}${f}" width="270" alt="${esc(alt)}" style="display:block;width:100%;max-width:270px;height:auto;border:0;border-radius:16px">`;
-  const wrapped=cc ? "" : `${kick("New")}${h("Your 2026 Wrapped.")}
-      ${p(`Your year in the air, made from your logbook: hours, routes, countries and your busiest month, card by card and ready for Instagram. Turn the Logbook on in <b>Profile</b>, pick a look, and share it as pictures or a short video.`,"color:#4a5867")}
-      ${pair(shot("w-globe.jpg","2026 Wrapped, Night flight look: your routes on a globe with hours, flights, countries and kilometres"), shot("w-pass.jpg","2026 Wrapped, Boarding pass look: hours in the air, flights, countries, distance and your most visited places"))}`;
+  /* 21 Dec 2026: cabin crew have Wrapped too now (R231, made from the roster); the pictures are
+     the Night flight globe in its Sunset look and the Sunrise card (Alen's pick). */
+  const wrapped=`${kick("New")}${h("Your 2026 Wrapped.")}
+      ${p(cc ? `Your year in the air, made from your roster: hours, routes, countries, nights away and your longest flight, card by card and ready for Instagram. Open it from <b>Profile › Your year Wrapped</b>, pick a look, and share it as pictures or a short video.`
+             : `Your year in the air, made from your logbook: hours, routes, countries and your longest flight, card by card and ready for Instagram. Turn the Logbook on in <b>Profile</b>, pick a look, and share it as pictures or a short video.`,"color:#4a5867")}
+      ${pair(shot("w-sunset.jpg","2026 Wrapped, Night flight in the Sunset look: your routes on a globe with hours, flights, countries and kilometres"), shot("w-sunrise.jpg","2026 Wrapped, Sunrise look: your year in the air in big numbers"))}`;
   const soon=`${wrapped}${kick("Inside RosterView")}${h("Your month, every trip, and your crew.")}
       ${kind==="founder"?p(`Compare and swaps come alive as your colleagues join.`,"color:#4a5867"):""}
       ${pair(shot("s-month.jpg","Your month at a glance: flights, days off, standby and training, each in its own colour"), shot("s-flight.jpg","Every trip in detail: duty times, crew, the weather and your time on the ground"))}
@@ -2129,7 +2157,7 @@ function drawMail(){
       <div class="pane">
         <h2 style="font-size:13px;margin:0 0 8px">They are</h2>
         <div style="display:flex;gap:6px;margin-bottom:6px">${[["pilot","Pilot"],["cabin","Cabin crew"]].map(([k,l])=>`<button class="btn sm${M.o.role===k?" primary":""}" style="flex:1" onclick="S.mail.o.role='${k}';drawMail()">${l}</button>`).join("")}</div>
-        <div class="faint" style="font-size:12px;margin-bottom:14px">${mailRank(P)?`Their job: ${esc(mailRank(P))}.`:"No job given, so pilot."}${M.o.role==="cabin"?" Cabin crew get no Wrapped part: it is made from the Logbook.":" Pilots also see the 2026 Wrapped pictures."}</div>
+        <div class="faint" style="font-size:12px;margin-bottom:14px">${mailRank(P)?`Their job: ${esc(mailRank(P))}.`:"No job given, so pilot."}${M.o.role==="cabin"?" Their Wrapped part says it is made from the roster (R231 and later).":" Their Wrapped part says to turn the Logbook on."}</div>
         <h2 style="font-size:13px;margin:0 0 8px">Which email</h2>
         <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:14px">${mailKinds(M.o.role).map(([k,l])=>`<button class="btn sm${M.kind===k?" primary":""}" style="text-align:left" onclick="S.mail.kind='${k}';drawMail()">${l}</button>`).join("")}</div>
         <div class="muted" style="font-size:12.5px;margin-bottom:14px">Picked for them: ${esc(mailKindName(mailKindFor(P), M.o.role))}${+i.months?"":`, no roster yet${MAIL_READS.has(String(i.airline||"").toUpperCase())?"":`, and RosterView can't read ${esc(airlinePretty(i.airline)||"their airline")} yet`}`}.</div>
@@ -2141,11 +2169,35 @@ function drawMail(){
         <h2 style="font-size:13px;margin:0 0 6px">Subject</h2><div id="mSubj" style="font-size:13px;margin-bottom:14px">${esc(m.subject)}</div>
         <h2 style="font-size:13px;margin:0 0 6px">To</h2><div style="font-size:13px;margin-bottom:16px">${esc(i.email||"(no email on the account)")}</div>
         <button class="btn primary" style="width:100%" onclick="copyMail()"${i.email?"":" disabled"}>Copy email and open a new message</button>
+        <button class="btn" style="width:100%;margin-top:8px" onclick="mailToMsg()">Send as a message in the app instead</button>
         <div class="faint" style="font-size:12px;margin:8px 0 16px;line-height:1.5">A new message opens in your mail app with their address and the subject. Send it from <b>info@rosterview.com</b>, so replies come back there. Click in the message, press <b>⌘V</b>, read it, then press Send yourself. Nothing is sent from here.</div>
         <div id="mailOk" class="muted" style="font-size:12.5px;margin-bottom:16px">${was?`You copied a "${esc(mailKindName(was.kind, was.role||"pilot"))}" email for them on ${esc(new Date(was.at).toLocaleDateString(undefined,{day:"numeric",month:"short"}))}.`:""}</div>
         ${M.kind==="founder"?`<h2 style="font-size:13px;margin:0 0 6px">${M.o.role==="cabin"?"Founding crew member":"Founder pilot"}</h2><div class="row-form"><span class="muted" style="flex:1;font-size:12.5px">${founder?"Marked as a founder: free for life, when Pro comes.":"Mark them once they say yes, so Pro never charges them."}</span>
           <button class="btn sm${founder?"":" primary"}" onclick="setFounder('${esc(P.id)}', ${!founder})">${founder?"Unmark":"Mark founder"}</button></div>`:""}
       </div></div></div></div>`;
+}
+/* The same news as a short message in the app (Alen, 21 Dec 2026: "or i can opt for a message").
+   It only fills the pilot card's message box; Send there still asks first. */
+function mailMsgText(kind, i, o){
+  const fn=(o.first||mailFirst(i)||"").trim(), al=(o.al||airlinePretty(i.airline)||"your airline").trim(), cc=o.role==="cabin";
+  const hi=fn?`Hi ${fn}, `:"Hi, ";
+  const own=MAIL_READS.has(String(i.airline||"").toUpperCase());
+  const T={
+    retry:["Sorry your roster didn't come in",
+      hi+"we saw your roster didn't come in when you tried. That was on our side, and it's fixed now. Could you try once more? "
+      +(own?"Tap Import, open your roster page, sign in as usual and tap Import this roster."
+           :"Take a screenshot of your month, tap Import and choose it, then tap Looks right, bring it in. If a code isn't right, reply here with the code and what it means.")
+      +(cc?" Once it's in, your 2026 Wrapped is waiting in Profile › Your year Wrapped.":" Once it's in, turn the Logbook on in Profile for your 2026 Wrapped.")],
+    help:["Need a hand with your roster?", hi+"your roster isn't in yet. Tap Import to start, and if you get stuck, reply here with a screenshot of what you see."],
+    founder:[`RosterView for ${al}`, hi+`RosterView can't read ${al} rosters yet. Send us one month (a screenshot or PDF) in Profile › Get my airline working, and it's yours free for life.`],
+    welcome:["Welcome to RosterView", hi+"great to have your roster in. A code the app doesn't know, a time that looks wrong, or an idea: just reply here."]};
+  return T[kind]||T.welcome;
+}
+function mailToMsg(){
+  const P=S.pilot, M=S.mail; if(!P||!M) return;
+  const [title, body]=mailMsgText(M.kind, P.info||{}, M.o||{});
+  S.msgForm.p={title, body}; S.mail=null; drawMail(); draw();
+  setTimeout(()=>{ const b=document.getElementById("msgB_p"); if(b){ b.scrollIntoView({block:"center"}); b.focus(); } }, 60);
 }
 async function copyMail(){
   const P=S.pilot, M=S.mail; if(!P||!M) return; const i=P.info||{}, m=mailParts(M.kind, i, M.o);
