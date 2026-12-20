@@ -1,6 +1,6 @@
 {
- "made": "2026-12-20T04:57:47.798Z",
- "app": "f4bc35a028ed",
+ "made": "2026-12-20T18:57:14.011Z",
+ "app": "cf5b502587b0",
  "tag": "R231",
  "w": 393,
  "h": 852,
@@ -155,9 +155,9 @@
    "note": "Your month in colour. Today has a blue ring.",
    "press": "Today’s box",
    "tap": {
-    "x": 325,
-    "y": 529,
-    "w": 52,
+    "x": 16,
+    "y": 595,
+    "w": 48,
     "h": 62
    }
   },
