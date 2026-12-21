@@ -1140,8 +1140,8 @@ const P_FILTERS=[["","Everyone",()=>true],["online","Online now",p=>isOnline(p)]
   ["stuck","No roster yet",p=>!+p.months],["idle","Not seen in 14 days",p=>sinceDays(p.last_seen)>14],["old","Old version",p=>isBehind(p,currentTags())],["log","Logbook",p=>hasLogbook(p)],
   ["logempty","Logbook on, empty",p=>logOnEmpty(p)]];
 function pilotRows(){
-  const q=S.q.toLowerCase(), air=S.pAir||"", F=(P_FILTERS.find(f=>f[0]===(S.pF||""))||P_FILTERS[0])[2], cur=currentTags();
-  const rows=(S.pilots||[]).filter(p=>(!air || p.airline===air) && (S.pF!=="old" ? F(p) : isBehind(p,cur)) && (!q || [p.pilot,p.staff,p.airline,p.rank].join(" ").toLowerCase().indexOf(q)>=0))
+  const q=S.q.trim().toLowerCase(), air=S.pAir||"", F=(P_FILTERS.find(f=>f[0]===(S.pF||""))||P_FILTERS[0])[2], cur=currentTags();
+  const rows=(S.pilots||[]).filter(p=>(!air || p.airline===air) && (S.pF!=="old" ? F(p) : isBehind(p,cur)) && (!q || [p.pilot,p.staff,p.airline,p.rank].join(" ").toLowerCase().indexOf(q)>=0 || (/^[0-9a-f-]{6,}$/.test(q) && String(p.id||"").toLowerCase().startsWith(q))))
     .map(p=>Object.assign({}, p, {_imp:lastImportOf(p.id), _on:isOnline(p)}));
   const k=S.pSort||"joined", dir=S.pDir===1?1:-1;   // newest joiner first; Activity says who is using it
   const val={name:p=>String(p.pilot||"").toLowerCase(), seen:p=>Date.parse(p.last_seen)||0, joined:p=>Date.parse(p.joined)||0, ver:p=>tagNum(p.app_tag),
@@ -1159,7 +1159,7 @@ function pilotsHtml(){
     <select aria-label="Airline" onchange="S.pAir=this.value;draw()">
       <option value="">All airlines · ${num((S.pilots||[]).length)}</option>
       ${airs.map(a=>`<option value="${esc(a)}"${S.pAir===a?" selected":""}>${esc(a)} · ${num(counts[a])}</option>`).join("")}</select>
-    <input type="search" placeholder="Name, staff number, rank" value="${esc(S.q)}" oninput="S.q=this.value;drawPilotsOnly()" aria-label="Find a pilot" style="flex:1;min-width:140px">
+    <input type="search" placeholder="Name, staff number, rank or id" value="${esc(S.q)}" oninput="S.q=this.value;drawPilotsOnly()" aria-label="Find a pilot" style="flex:1;min-width:140px">
   </div>
   ${S.pF==="log"?logGroupMsgHtml("log"):S.pF==="logempty"?(S.logOnOk?logGroupMsgHtml("logempty"):`<div class="empty" style="margin-bottom:12px">Run SQL part 66 in Supabase, then reload.</div>`):""}
   <div id="pilotsT">${pilotsTable(pilotRows())}</div>`;
