@@ -464,6 +464,7 @@ async function load(){
     Object.assign(S,{codes:codes||[], named:named||[], imports:imports||[], airlines:airlines||[]});
     S.lbhelp=await tryRpc("admin_logbook_help",{},[]) || [];
     S.dlv=await tryRpc("admin_logbook_deliveries",{},[]) || [];
+    S.lbf=await tryRpc("admin_cr_logfiles",{},null) || {files:[],auto:null};
     S.founders=new Set(((await tryRpc("admin_founders",{},null))||[]).map(f=>f.user_id)); S.foundersOk=!S.missing.has("admin_founders");
     S.logOn=new Set(((await tryRpc("admin_logbook_turned_on",{},null))||[]).map(f=>f.user_id)); S.logOnOk=!S.missing.has("admin_logbook_turned_on");
     /* hidden days (part 72): which dates each pilot hid from colleagues, never what they were */
@@ -508,12 +509,31 @@ function startLive(){ clearInterval(S.timer); S.timer=setInterval(()=>{
 /* ============================================================================
    DRAWING
    ========================================================================= */
+/* An answer half written stays (the owner, 22 Dec 2026: "when i copy in answer it disappears").
+   The page redraws every 20 seconds and rebuilt these boxes from the server. Now whatever differs
+   from what was drawn is carried over, until it is sent or saved. */
+const TYPED=/^(lbR_|lbS_|rqR_|rqS_|lbAuto)/;
+function keepTyped(){
+  S.typed=S.typed||{};
+  document.querySelectorAll("#root textarea[id],#root select[id],#root input[id]").forEach(x=>{ if(!TYPED.test(x.id)) return;
+    const was=x.dataset.was; if(was===undefined) return;
+    const v=x.type==="checkbox"?String(x.checked):x.value; if(v!==was) S.typed[x.id]=v; else delete S.typed[x.id]; });
+}
+function putTyped(){
+  document.querySelectorAll("#root textarea[id],#root select[id],#root input[id]").forEach(x=>{ if(!TYPED.test(x.id)) return;
+    x.dataset.was=x.type==="checkbox"?String(x.checked):x.value;
+    const v=(S.typed||{})[x.id]; if(v===undefined) return; if(x.type==="checkbox") x.checked=v==="true"; else x.value=v; });
+}
+/* sent or saved: the boxes show the server's words again */
+function typedDone(id){ document.querySelectorAll("#root [data-was]").forEach(x=>{ if(x.id.endsWith("_"+id)) x.removeAttribute("data-was"); });
+  Object.keys(S.typed||{}).forEach(k=>{ if(k.endsWith("_"+id)) delete S.typed[k]; }); }
 function draw(){
   tidyNames();
   const root=$("#root"); { const wh=$("#walkHost"); if(wh) wh.hidden=true; }      // shown again at the end, on its tab
   if(!DEMO && !sess()){ root.innerHTML=gateHtml(); wireGate(); S.pilot=null; S.imp=null; drawSide(); return; }
   if(S.sum===null && !S.err && !DEMO && !S.loadedAt){ root.innerHTML=`<div class="wrap"><div class="empty">Loading…</div></div>`; return; }
   const scrollKey=(x,i)=>((x.closest("section")||{}).getAttribute?.("aria-labelledby")||"")+":"+i;
+  keepTyped();
   const keepScroll={}; [...document.querySelectorAll("#root .scroll")].forEach((x,i)=>{ keepScroll[scrollKey(x,i)]=x.scrollTop; });
   root.innerHTML=`<div class="wrap">
     ${headerHtml()}
@@ -562,7 +582,7 @@ function draw(){
       <section class="card c12" aria-labelledby="hReq"><h2 id="hReq">Airline requests</h2>
         <div class="cap">Pilots asking for their airline. Your reply and the status show in their app.</div>${requestsHtml()}</section>
       <section class="card c12" aria-labelledby="hLbh"><h2 id="hLbh">Logbook files that wouldn't import</h2>
-        <div class="cap">Sent by pilots from the app. Download one, give it to Claude Code to teach the importer that format, then mark it Ready — the pilot sees your reply in their logbook.</div>${lbhelpHtml()}</section>
+        <div class="cap">Sent by pilots from the app. Each one is compared with the pilot's logbook and an answer is written for you: read it, change what you like, send it. It reaches them as a message they can reply to. Keep the file until it is fully right, then delete it.</div>${lbAutoHtml()}${lbhelpHtml()}</section>
       `:""}
       ${S.tab==="logbook"?`
       <section class="card c12" aria-labelledby="hLb"><h2 id="hLb">Who keeps a logbook</h2>
@@ -578,8 +598,8 @@ function draw(){
         <div class="cap">Rosters and logbooks the AI read, last 30 days. Only who, when, which model and how many tokens are kept: never a roster or a logbook. You are not counted.</div>${aiHtml()}</section>
       `:""}
       ${S.tab==="check"?`
-      <section class="card c12" aria-labelledby="hCrw"><h2 id="hCrw">Who may see colleagues</h2>
-        <div class="cap">A pilot opens colleagues' rosters once their own import has flights their airline flies. The server does that by itself. Here are the ones it could not vouch for, and whoever came in lately.</div>${crewChkHtml()}</section>
+      ${crewWait().length?`<section class="card c12" aria-labelledby="hCrw"><h2 id="hCrw">Do they fly there?</h2>
+        <div class="cap">Their import does not look like the airline on their profile, so they see colleagues' names but not their rosters. This card is only here while somebody needs your answer.</div>${crewChkHtml()}</section>`:""}
       <section class="card c12" aria-labelledby="hLgc"><h2 id="hLgc">Logbooks to look at</h2>
         <div class="cap">Flights whose times differ from the airline's own page, or whose hours cannot fit. A logbook is the pilot's legal record, so nothing here changes one. "Write to them" opens the message, already written.</div>${logChkHtml()}</section>
       <section class="card c12" aria-labelledby="hChk"><h2 id="hChk">Flights that cannot be right</h2>
@@ -595,6 +615,7 @@ function draw(){
     </div>
   </div>
 `;
+  putTyped();
   [...document.querySelectorAll("#root .scroll")].forEach((x,i)=>{ const v=keepScroll[scrollKey(x,i)]; if(v) x.scrollTop=v; });
   drawSide();
   wireChart();
@@ -752,8 +773,8 @@ function needList(){
     t:`${esc(p.pilot||"A pilot")} says they fly for ${esc(airlinePretty(c.airline)||c.airline)}: do they?`, s:`Their flights did not settle it. Let them in or close it under Data check`}); });
   checkGroups().filter(g=>g.fixN).forEach(g=>{ const p=checkWho(g.uid); out.push({at:g.rows.filter(c=>c.page).map(c=>String((c.duty||{}).date||"")).sort().pop()+"T12:00:00Z", dot:"bad", uid:g.uid, tab:"check", g:"check", who:p.pilot||"A pilot",
     t:`${esc(p.pilot||"A pilot")} has ${num(g.fixN)} flight${g.fixN===1?"":"s"} that cannot be right`, s:`One press under Data check puts ${g.fixN===1?"it":"them"} right`}); });
-  (S.lbhelp||[]).filter(h=>h.status==="new").forEach(h=>out.push({at:h.created_at, dot:"bad", uid:h.user_id, g:"lbfile", who:h.pilot,
-    t:`${esc(h.pilot)} sent a logbook file that won't import`, s:`${esc(h.name||"")} · ${esc(h.reason||"")} · under Requests`}));
+  (S.lbhelp||[]).filter(lbOpen).forEach(h=>{ const f=lbFact(h.id); out.push({at:h.created_at, dot:"bad", uid:h.user_id, tab:"requests", g:"lbfile", who:h.pilot,
+    t:`${esc(h.pilot)} sent a logbook file`, s:`${f ? (lbAnswered(h) ? "They were told we have it. The file still needs a look" : esc((LBF_WORD[f.kind]||["",""])[1])+". An answer is ready to send") : esc(h.name||"")+" · "+esc(h.reason||"")} · under Requests`}); });
   (S.requests||[]).filter(r=>r.status==="new").forEach(r=>out.push({at:r.updated_at, dot:"warn", g:"request", who:r.airline, uid:r.user_id,
     t:`${esc(r.airline)} — ${esc(r.pilot)} wants their airline added`, s:`${num(r.samples)} file${+r.samples===1?"":"s"} · answer it under Requests`}));
   (S.events||[]).filter(e=>e.kind==="logbook_import_failed").slice(0,40).forEach(e=>out.push({at:e.at, dot:"bad", uid:e.user_id, g:"lbfail", who:e.pilot,
@@ -1543,24 +1564,22 @@ function crewWhy(c){
   return `${num(c.known)} of ${num(c.flights)} flights are ones a colleague flies, ${c.page?"a page of the airline was saved":"no page of the airline was saved"}`;
 }
 function crewChkHtml(){
-  if(S.missing.has("admin_cr_crew_list")) return `<div class="empty">Run SQL part 78 in Supabase, then reload.</div>`;
-  const rank={wait:0,closed:1,import:2,ok:3}, L=(S.crewChk||[]).filter(c=>!(c.state==="ok" && c.how==="before")).sort((a,b)=>((a.state==="wait"&&!+a.colleagues)?1.5:rank[a.state])-((b.state==="wait"&&!+b.colleagues)?1.5:rank[b.state]));
-  if(!L.length) return `<div class="empty">Everyone is checked. Nobody is waiting.</div>`;
-  const few=S.crewAll?L:L.slice(0,8);
-  return `<div style="overflow-x:auto"><table><tbody>${few.map(c=>{ const p=checkWho(c.user_id), [w,k]=c.state==="wait"&&!+c.colleagues ? ["First there",""] : CREW_STATE[c.state]||[c.state,""];
+  return `<div style="overflow-x:auto"><table><tbody>${crewWait().map(c=>{ const p=checkWho(c.user_id);
     return `<tr><td><b class="who" style="cursor:pointer" onclick="openPilot('${esc(c.user_id)}')">${esc(p.pilot||"A pilot")}</b> <span class="muted">${esc([p.staff?"#"+p.staff:"",airlinePretty(c.airline)||c.airline].filter(Boolean).join(" · "))}</span><br><span class="faint">${esc(crewWhy(c))}${p.joined?" · joined "+ago(p.joined):""}</span></td>
-      <td><span class="tag ${k}">${esc(w)}</span></td>
-      <td class="num" style="white-space:nowrap">${c.state==="ok"?`<button class="btn sm" ${S.crewBusy?"disabled":""} onclick="crewSet('${esc(c.user_id)}',false)">Close</button>`
-        :`<button class="btn sm ${c.state==="wait"&&+c.colleagues?"primary":""}" ${S.crewBusy?"disabled":""} onclick="crewSet('${esc(c.user_id)}',true)">Let in</button>${c.state==="wait"&&+c.colleagues?` <button class="btn sm" ${S.crewBusy?"disabled":""} onclick="crewSet('${esc(c.user_id)}',false)">Close</button>`:""}`}</td></tr>`; }).join("")}</tbody></table></div>
-    ${L.length>8?`<button class="btn sm" style="margin-top:6px" onclick="S.crewAll=!S.crewAll;draw()">${S.crewAll?"Show fewer":`Show all ${num(L.length)}`}</button>`:""}`;
+      <td class="num" style="white-space:nowrap"><button class="btn sm primary" ${S.crewBusy?"disabled":""} onclick="crewSet('${esc(c.user_id)}',true)">Let in</button> <button class="btn sm" ${S.crewBusy?"disabled":""} onclick="crewSet('${esc(c.user_id)}',false)">Close</button></td></tr>`; }).join("")}</tbody></table></div>`;
 }
+/* on the pilot's own sheet: how it stands, and a way back */
+function crewLineHtml(uid){ const c=(S.crewChk||[]).find(x=>x.user_id===uid); if(!c) return "";
+  const w=(CREW_STATE[c.state]||[c.state,""]);
+  return `<div class="row-form" style="margin:8px 0"><span class="muted" style="font-size:13px">Colleagues' rosters:</span> <span class="tag ${w[1]}">${esc(w[0])}</span><span class="faint" style="font-size:12.5px">${esc(crewWhy(c))}</span>
+    <button class="btn sm" style="margin-left:auto" ${S.crewBusy?"disabled":""} onclick="crewSet('${esc(uid)}',${c.state==="ok"?"false":"true"})">${c.state==="ok"?"Close":"Let in"}</button></div>`; }
 async function crewSet(uid, open){
   const c=(S.crewChk||[]).find(x=>x.user_id===uid)||{}, p=checkWho(uid), n=p.pilot||"this pilot"; if(S.crewBusy) return;
   if(!confirm(open ? `Let ${n} in? They will see every Open roster at ${airlinePretty(c.airline)||c.airline}.\n\nOnly do this if you know they fly there.` : `Close colleagues' rosters for ${n}?\n\nThey keep their own roster and still see names. Importing will not open it again; only you can. They get no message.`)) return;
-  if(DEMO){ c.state=open?"ok":"closed"; c.how="owner"; draw(); return; }
+  if(DEMO){ c.state=open?"ok":"closed"; c.how="owner"; draw(); drawSide(); return; }
   S.crewBusy=true; draw();
   try{ await rpc("admin_cr_crew_set",{p_user:uid,p_open:open}); }catch(e){ alert("That did not work: "+(e&&e.message||e)); }
-  S.crewChk=await tryRpc("admin_cr_crew_list",{},[]) || []; S.crewBusy=false; draw();
+  S.crewChk=await tryRpc("admin_cr_crew_list",{},[]) || []; S.crewBusy=false; draw(); drawSide();
 }
 /* LOGBOOKS TO LOOK AT (part 79). Looks only. */
 const LOGCHK={page:["Differs from the page","the airline's page has other times"], long:["Too long","longer than 20 hours"], hours:["Hours don't fit","more or fewer hours than the times give"], twice:["Twice","the same flight two times"]};
@@ -1760,6 +1779,45 @@ async function nameFromImport(airline, code){
 }
 
 /* ---------- logbook files ---------- */
+/* AN ANSWER READY FOR EVERY FILE (SQL part 80; the owner, 22 Dec 2026: "prepare these answers
+   for us in control room ... and if i am not reading send by yourself"). The server compares the
+   file with the logbook and writes it; nobody answering for some hours, it goes by itself. */
+function lbFact(id){ return ((S.lbf||{}).files||[]).find(f=>f && f.id===id) || null; }
+const LBF_WORD={match:["good","All in, the total matches"], in:["warn","Flights went in after they wrote"], waiting:["bad","Not in yet: look at the file"]};
+function lbHm(m){ m=Math.round(+m||0); return num(Math.floor(m/60))+":"+String(m%60).padStart(2,"0"); }
+function lbFactHtml(f){
+  const w=LBF_WORD[f.kind]||["",f.kind];
+  return `<span class="tag ${w[0]}">${esc(w[1])}</span><br><span class="faint">${+f.file_n?`File: ${num(+f.file_n)} flights, ${lbHm(f.file_min)}`:"File: total not readable here"}<br>Their logbook, from files: ${num(+f.book_n||0)}, ${lbHm(f.book_min)}${f.days?`<br>Differs on ${esc(f.days)}`:""}</span>`;
+}
+/* still open: new, or told by itself that we have it while the file is not in yet */
+function lbOpen(h){ const f=lbFact(h.id); return h.status==="new" || (h.status==="working" && !!f && f.answered_by==="auto" && f.kind==="waiting"); }
+function lbAnswered(h){ const f=lbFact(h.id); return !!(f && f.answered_at); }
+function lbAutoWhen(h){
+  const a=(S.lbf||{}).auto; if(!a || !a.enabled || h.status!=="new" || lbAnswered(h)) return "";
+  const left=new Date(h.created_at).getTime()+a.hours*3600000-Date.now();
+  return left>0 ? `Goes by itself in ${Math.max(1,Math.round(left/3600000))} h, when they next open the app` : "Goes by itself the next time they open the app";
+}
+function lbAutoHtml(){
+  if(S.missing.has("admin_cr_logfiles")) return `<div class="empty">Run SQL part 80 in Supabase, then reload: it writes the answers.</div>`;
+  const a=(S.lbf||{}).auto; if(!a) return "";
+  return `<div class="row-form" style="margin:0 0 12px"><label class="muted" style="display:flex;gap:7px;align-items:center;font-size:13px"><input type="checkbox" id="lbAutoOn"${a.enabled?" checked":""}> If nobody has answered, send the answer by itself after</label>
+    <input type="number" id="lbAutoH" min="1" max="720" value="${+a.hours||24}" style="width:74px" aria-label="Hours"><span class="muted" style="font-size:13px">hours</span>
+    <button class="btn sm" onclick="lbAutoSave()">Save</button></div>`;
+}
+function typedLbAuto(){ ["lbAutoOn","lbAutoH"].forEach(k=>{ const x=document.getElementById(k); if(x) x.removeAttribute("data-was"); delete (S.typed||{})[k]; }); }
+async function lbAutoSave(){
+  const on=document.getElementById("lbAutoOn").checked, h=Math.max(1,Math.min(720,+document.getElementById("lbAutoH").value||24));
+  if(DEMO){ S.lbf.auto={enabled:on,hours:h}; typedLbAuto(); draw(); return; }
+  try{ await rpc("admin_cr_logfile_auto",{p_enabled:on,p_hours:h}); S.lbf=await tryRpc("admin_cr_logfiles",{},null)||S.lbf; typedLbAuto(); draw(); }catch(e){ alert("That did not work: "+(e&&e.message||e)); }
+}
+async function lbSend(id){
+  const h=(S.lbhelp||[]).find(x=>x.id===id), f=lbFact(id); if(!h||!f) return;
+  const t=((document.getElementById("lbR_"+id)||{}).value||"").trim(); if(!t){ alert("The answer is empty."); return; }
+  const st=f.kind==="waiting"?"working":"ready";
+  if(!confirm("Send to "+h.pilot+"?\n\n"+t)) return;
+  if(DEMO){ h.status=st; h.reply=t; f.answered_at=new Date().toISOString(); f.answered_by="owner"; typedDone(id); draw(); return; }
+  try{ await rpc("admin_cr_logfile_send",{p_id:id,p_text:t,p_status:st}); typedDone(id); await load(); }catch(e){ alert("Not sent: "+(e&&e.message||e)); }
+}
 const LBH_WORD={new:"New", working:"Working on it", ready:"Ready — it imports now", closed:"Closed"};
 function lbhelpHtml(){
   /* Closed ones leave the list (Aya, 18 Dec 2026); a button shows them again. */
@@ -1771,10 +1829,13 @@ function lbhelpHtml(){
     ${rows.map(h=>`<tr><td><span class="who" style="cursor:pointer" onclick="openPilot('${esc(h.user_id)}')">${esc(h.pilot)}</span> <span class="faint">${esc(h.airline)}</span><br><span class="faint">${esc(h.email||"")}</span></td>
       <td><a href="#" onclick="event.preventDefault();downloadLbh('${esc(h.id)}','${esc(h.name||"logbook.csv")}')">${esc(h.name||"file")}</a><br>
         <span class="faint">${esc(h.format||"?")} · ${num(Math.round((+h.bytes||0)/1024))} KB · ${esc(vlabel(h.app_tag))}</span></td>
-      <td class="muted">${esc(h.reason||"")}</td><td class="num muted">${ago(h.created_at)}</td>
-      <td style="min-width:300px"><div class="row-form"><select id="lbS_${esc(h.id)}" aria-label="Status">${Object.keys(LBH_WORD).map(k=>`<option value="${k}"${h.status===k?" selected":""}>${LBH_WORD[k]}</option>`).join("")}</select></div>
-        <div class="row-form"><textarea id="lbR_${esc(h.id)}" placeholder="Reply — the pilot reads this in their logbook">${esc(h.reply||"")}</textarea></div>
-        <div class="row-form"><button class="btn sm primary" onclick="saveLbh('${esc(h.id)}')">Save</button>
+      <td class="muted">${esc(h.reason||"")}${lbFact(h.id)?`<div style="margin-top:8px">${lbFactHtml(lbFact(h.id))}</div>`:""}</td><td class="num muted">${ago(h.created_at)}</td>
+      <td style="min-width:320px"><div class="row-form"><select id="lbS_${esc(h.id)}" aria-label="Status">${Object.keys(LBH_WORD).map(k=>`<option value="${k}"${h.status===k?" selected":""}>${LBH_WORD[k]}</option>`).join("")}</select></div>
+        ${lbFact(h.id)?`<div class="row-form"><textarea id="lbR_${esc(h.id)}" style="min-height:150px" aria-label="Answer to ${esc(h.pilot)}">${esc(lbAnswered(h) ? (h.reply||"") : lbFact(h.id).text)}</textarea></div>
+        <div class="faint" style="font-size:12px;margin-top:4px">${lbAnswered(h) ? `${lbFact(h.id).answered_by==="auto"?"Sent by itself":"Sent by you"} ${ago(lbFact(h.id).answered_at)}` : esc(lbAutoWhen(h))}</div>
+        <div class="row-form"><button class="btn sm primary" onclick="lbSend('${esc(h.id)}')">${lbAnswered(h)?"Send again":"Send this answer"}</button><button class="btn sm" onclick="saveLbh('${esc(h.id)}')">Save the status only</button>`
+        : `<div class="row-form"><textarea id="lbR_${esc(h.id)}" placeholder="Reply — the pilot reads this in their logbook">${esc(h.reply||"")}</textarea></div>
+        <div class="row-form"><button class="btn sm primary" onclick="saveLbh('${esc(h.id)}')">Save</button>`}
           <button class="btn sm" onclick="deleteLbh('${esc(h.id)}')">Delete the file</button></div>
         <div class="row-form"><button class="btn sm" onclick="pickDeliver('${esc(h.id)}','${esc(h.user_id)}')">Put it in their logbook…</button>
           ${dlvLine(h.user_id)}
@@ -1847,10 +1908,13 @@ async function deleteLbh(id){
     await load();
   }catch(e){ alert(e.message); }
 }
+/* the status is saved; an answer still being written stays where a file has one ready */
+function typedStatus(id){ if(!lbFact(id)) return typedDone(id); const x=document.getElementById("lbS_"+id); if(x) x.removeAttribute("data-was"); delete (S.typed||{})["lbS_"+id]; }
 async function saveLbh(id){
-  const st=(document.getElementById("lbS_"+id)||{}).value, rp=((document.getElementById("lbR_"+id)||{}).value||"").trim();
-  if(DEMO){ const h=S.lbhelp.find(x=>x.id===id); if(h){ h.status=st; h.reply=rp; } draw(); return; }
-  try{ await rpc("admin_logbook_help_set",{p_id:id, p_status:st, p_reply:rp}); await load(); }catch(e){ alert(e.message); }
+  let st=(document.getElementById("lbS_"+id)||{}).value, rp=((document.getElementById("lbR_"+id)||{}).value||"").trim();
+  if(lbFact(id)) rp=((S.lbhelp||[]).find(x=>x.id===id)||{}).reply||"";        // the words go only with Send this answer
+  if(DEMO){ const h=S.lbhelp.find(x=>x.id===id); if(h){ h.status=st; h.reply=rp; } typedStatus(id); draw(); return; }
+  try{ await rpc("admin_logbook_help_set",{p_id:id, p_status:st, p_reply:rp}); typedStatus(id); await load(); }catch(e){ alert(e.message); }
 }
 
 /* ---------- airline requests ---------- */
@@ -1898,8 +1962,8 @@ async function doneRequest(id){
 async function saveRequest(id){
   const st=(document.getElementById("rqS_"+id)||{}).value, rp=((document.getElementById("rqR_"+id)||{}).value||"").trim();
   if(st==="need" && !rp){ alert("Say what you need in the reply — that is what they read."); return; }
-  if(DEMO){ const r=S.requests.find(x=>x.id===id); if(r){ r.status=st; r.reply=rp; r.updated_at=new Date().toISOString(); } draw(); return; }
-  try{ await rpc("admin_airline_request_set",{p_id:id, p_status:st, p_reply:rp}); await load(); }catch(e){ alert(e.message); }
+  if(DEMO){ const r=S.requests.find(x=>x.id===id); if(r){ r.status=st; r.reply=rp; r.updated_at=new Date().toISOString(); } typedDone(id); draw(); return; }
+  try{ await rpc("admin_airline_request_set",{p_id:id, p_status:st, p_reply:rp}); typedDone(id); await load(); }catch(e){ alert(e.message); }
 }
 
 /* ---------- moving a pilot to another airline ---------- */
@@ -1928,7 +1992,7 @@ async function setPilotLogbook(id, on){
 /* Which SQL part makes each missing piece (Alen, 14 Dec 2026: the banner said part
    57 for everything while the missing function was part 66's). Made from
    rosterview-app/sql: the newest part that defines each function. */
-const SQL_PART_OF={"admin_airline_request_set": 37, "admin_airline_requests": 37, "admin_airlines": 18, "admin_auto_list": 49, "admin_auto_set": 49, "admin_code_delete": 39, "admin_code_set": 39, "admin_code_suggestion_set": 43, "admin_code_suggestions": 43, "admin_codes_seen": 46, "admin_cr_codes": 39, "admin_cr_daily": 58, "admin_cr_departed": 51, "admin_cr_errors": 58, "admin_cr_events": 58, "admin_cr_family": 58, "admin_cr_funnel": 58, "admin_cr_imports": 39, "admin_cr_logbooks": 58, "admin_cr_online": 58, "admin_cr_pilot": 38, "admin_cr_pilots": 38, "admin_cr_screens": 58, "admin_cr_slow": 58, "admin_cr_summary": 58, "admin_delete_pilot": 51, "admin_founders": 65, "admin_hotel_decide": 46, "admin_hotel_delete": 46, "admin_hotels": 46, "admin_logbook_deliver": 64, "admin_logbook_deliveries": 64, "admin_logbook_help": 40, "admin_logbook_help_set": 40, "admin_logbook_turned_on": 66, "admin_logbook_summary": 67, "admin_message_delete": 48, "admin_message_send": 48, "admin_messages_list": 49, "admin_pages_for": 23, "admin_pilot_flag_set": 63, "admin_pilot_flags": 42, "admin_profile_gaps": 50, "admin_profile_nudge": 50, "admin_report": 25, "admin_roster": 23, "admin_set_airline": 27, "hotel_share": 46, "is_admin": 18};
+const SQL_PART_OF={"admin_airline_request_set": 37, "admin_airline_requests": 37, "admin_airlines": 18, "admin_cr_logfiles": 80, "admin_cr_logfile_send": 80, "admin_cr_logfile_auto": 80, "admin_auto_list": 49, "admin_auto_set": 49, "admin_code_delete": 39, "admin_code_set": 39, "admin_code_suggestion_set": 43, "admin_code_suggestions": 43, "admin_codes_seen": 46, "admin_cr_codes": 39, "admin_cr_daily": 58, "admin_cr_departed": 51, "admin_cr_errors": 58, "admin_cr_events": 58, "admin_cr_family": 58, "admin_cr_funnel": 58, "admin_cr_imports": 39, "admin_cr_logbooks": 58, "admin_cr_online": 58, "admin_cr_pilot": 38, "admin_cr_pilots": 38, "admin_cr_screens": 58, "admin_cr_slow": 58, "admin_cr_summary": 58, "admin_delete_pilot": 51, "admin_founders": 65, "admin_hotel_decide": 46, "admin_hotel_delete": 46, "admin_hotels": 46, "admin_logbook_deliver": 64, "admin_logbook_deliveries": 64, "admin_logbook_help": 40, "admin_logbook_help_set": 40, "admin_logbook_turned_on": 66, "admin_logbook_summary": 67, "admin_message_delete": 48, "admin_message_send": 48, "admin_messages_list": 49, "admin_pages_for": 23, "admin_pilot_flag_set": 63, "admin_pilot_flags": 42, "admin_profile_gaps": 50, "admin_profile_nudge": 50, "admin_report": 25, "admin_roster": 23, "admin_set_airline": 27, "hotel_share": 46, "is_admin": 18};
 function sqlPartsNeeded(){
   const miss=[...(S.missing||[])], parts=[...new Set(miss.map(f=>SQL_PART_OF[f]).filter(Boolean))].sort((a,b)=>a-b);
   const other=miss.filter(f=>!SQL_PART_OF[f]);
@@ -2420,7 +2484,7 @@ function drawSide(){
       <div class="row-form" style="margin:10px 0 4px"><button class="btn sm primary" onclick="openMail()">✉︎ Welcome email</button>
         <button class="btn sm" onclick="pickDeliver(null,'${esc(P.id)}')" title="Their app adds it the next time it opens">Put a logbook in…</button> ${dlvLine(P.id)}
         <button class="btn sm${(P.flags||{}).founder?" primary":""}" onclick="toggleFounder('${esc(P.id)}')" title="Free for life once Pro exists">${(P.flags||{}).founder?"★ Founder pilot · free for life":"☆ Make founder"}</button>
-        <span class="faint" style="font-size:12px">${(m=>m?`Copied for them ${ago(m.at)}`:(i.email?"Asks how you can help, shows what's coming in 1.0.6":"No email on this account"))(mailSent(P.id))}</span></div>`);
+        <span class="faint" style="font-size:12px">${(m=>m?`Copied for them ${ago(m.at)}`:(i.email?"Asks how you can help, shows what's coming in 1.0.6":"No email on this account"))(mailSent(P.id))}</span></div>${crewLineHtml(P.id)}`);
   const mo=(P.months||[])[P.mi||0], pg=mo&&pageFor(P,mo.month), rp=pg&&(P.rep||{})[pg.id];
   const key=[P.id, P.mi||0, (P.months||[]).length, mo?mo.updated_at||"":"", pg?pg.id:"", rp?(rp.loading?"l":rp.err?"e":"y"):"n", (P.events||[]).length].join("|");
   const r=$("#pRoster");
@@ -2469,7 +2533,7 @@ function tabCount(k){
     if(k==="today"){ const d=needDone(); return new Set(needList().filter(n=>!d.has(needKey(n))).map(n=>n.g||n.t)).size; }
     if(k==="pilots") return gapTodo().length;
     if(k==="rosters") return (S.codes||[]).filter(c=>!c.named_type && !notACode(c.airline,c) && !(S.sugg||[]).some(s=>s.airline===c.airline&&s.code===c.code)).length + (S.sugg||[]).length + (S.hotels||[]).filter(h=>h.status==="pending").length;
-    if(k==="requests") return (S.requests||[]).filter(r=>r.status==="new").length + (S.lbhelp||[]).filter(h=>h.status==="new").length;
+    if(k==="requests") return (S.requests||[]).filter(r=>r.status==="new").length + (S.lbhelp||[]).filter(lbOpen).length;
     if(k==="check") return checkGroups().length + crewWait().length + logChkGroups().filter(g=>!g.rows.every(r=>r.told_at)).length;
     if(k==="logbook") return (S.logbooks||[]).filter(l=>lbState(l)[0]==="Import failed").length;
     if(k==="usage") return (S.errors||[]).filter(b=>+b.pilots>=2).length;
@@ -2647,7 +2711,12 @@ function demoData(){
              {user_id:"p6",at:new Date(now-day).toISOString(),pilot:"Lena Novak",airline:"UX",parser:"PORTRI",month:"2026-10",rows_in:30,duties_out:30,flights:11,unknown:1,blank_days:0,report_id:null}];
   S.lbhelp=[{id:"lb1",user_id:"p3",pilot:"Marta Ruiz",email:"marta.ruiz@example.test",airline:"UX",name:"LogTen Export 2026.txt",format:"logten",
      reason:"No date column was found, so its rows can't be placed in your logbook.",bytes:412000,app_tag:"R167",status:"new",reply:null,
-     created_at:new Date(now-2*min).toISOString(),updated_at:new Date(now-2*min).toISOString()}];
+     created_at:new Date(now-2*min).toISOString(),updated_at:new Date(now-2*min).toISOString()},
+    {id:"lb2",user_id:"p5",pilot:"Priya Nair",email:"priya.nair@example.test",airline:"AJX",name:"Export Flights.txt",format:"logten",reason:"The preview did not look right to the pilot.",bytes:1208000,app_tag:"R235",status:"new",reply:null,
+     created_at:new Date(now-9*3600000).toISOString(),updated_at:new Date(now-9*3600000).toISOString()}];
+  S.lbf={auto:{enabled:true,hours:24}, files:[
+    {id:"lb1",kind:"waiting",file_n:0,file_min:0,book_n:0,book_min:0,later:0,days:null,answered_at:null,answered_by:null,text:"Hi Marta, we have your logbook file (LogTen Export 2026.txt), thank you. We will look at it and write to you here. You don't need to do anything, and you can keep using your logbook."},
+    {id:"lb2",kind:"match",file_n:1210,file_min:182430,book_n:1210,book_min:182427,later:1210,days:"20 Oct 2019",answered_at:null,answered_by:null,text:"Hi Priya, thanks for sending your logbook file (Export Flights.txt). We compared it with your logbook: all 1,210 flights are in, and the total is 3,040:27, against 3,040:30 in the file. The difference is on 20 Oct 2019. If something still looks wrong to you, reply here and tell us what."}]};
   S.airlines=[{airline:"AJX"},{airline:"UX"},{airline:"EXAMPLE AIRWAYS"}];
   S.seen=[{code:"SL2",kind:"unknown",times:5,pilots:3,days:["2026-11-29","2026-11-15"],hours:[]},{code:"ZZ9",kind:"unknown",times:2,pilots:1,days:["2026-11-02"],hours:["10:00–12:00"]},{code:"S0421",kind:"sim",times:4,pilots:4,days:["2026-11-12"],hours:["10:00–14:40"]},{code:"S0122",kind:"sim",times:2,pilots:2,days:["2026-11-13"],hours:["11:00–16:00"]},
           {code:"OFF1",kind:"off",times:212,pilots:9,first_day:"2026-08-01",last_day:"2026-11-30",days:["2026-11-29","2026-11-30","2026-11-27"],hours:[]},
