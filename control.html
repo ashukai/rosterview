@@ -474,6 +474,7 @@ async function load(){
     S.msgs=await tryRpc("admin_messages_list",{},[]) || [];
     S.auto=await tryRpc("admin_auto_list",{},[]) || [];
     S.gaps=await tryRpc("admin_profile_gaps",{},[]) || [];
+    S.mailq=await tryRpc("admin_cr_mail",{},null) || {rows:[],enabled:null};
     S.family=await tryRpc("admin_cr_family",{},[]) || [];
     S.checks=await tryRpc("admin_cr_data_checks",{},[]) || [];
     S.checkLog=await tryRpc("admin_cr_data_log",{},[]) || [];
@@ -573,6 +574,8 @@ function draw(){
         <div class="cap">Hotels pilots entered on their own layovers and chose to share. Approve one and every pilot at that airline sees it on that layover. Yours are approved as you add them.</div>${hotelsHtml()}</section>
       `:""}
       ${S.tab==="messages"?`
+      <section class="card c12" aria-labelledby="hIn"><h2 id="hIn">What pilots wrote</h2>
+        <div class="cap">Replies, airline requests and logbook files, newest first, last 30 days. Each one is also emailed to support@rosterview.com, so you see it on your phone. Pressing Reply in the email writes to the pilot's own address.</div>${mailqHtml()}</section>
       <section class="card c12" aria-labelledby="hMsg"><h2 id="hMsg">Messages to pilots</h2>
         <div class="cap">Shown in the app as "Message from RosterView" the next time each pilot opens it. They tap OK or reply; replies appear here. To one pilot: open them in All pilots.</div>${msgsHtml()}</section>
       <section class="card c12" aria-labelledby="hAuto"><h2 id="hAuto">Automatic follow-ups</h2>
@@ -1364,6 +1367,27 @@ function pilotMsgsHtml(uid){
   return mine.length?`<div style="margin:-4px 0 12px">${mine.map(m=>`<div class="msgi"><div class="faint" style="font-size:12px">${m.auto_key?"Automatic · ":""}${ago(m.created_at)} · ${+m.reads?"read":"not read yet"}</div>
     ${m.title?`<b>${esc(m.title)}</b><br>`:""}${esc(m.body).replace(/\n/g,"<br>")}${msgReplies(m)}</div>`).join("")}</div>`:"";
 }
+/* WHAT PILOTS WROTE (SQL part 81; the owner, 22 Dec 2026: "so even if i am not next to pc i know what is happening") */
+const MAILQ={reply:["Reply",""], airline:["Airline",""], logfile:["Logbook file",""], test:["Test",""]};
+function mailqState(m){ return m.sent_at ? ["Emailed","ok"] : S.mailq.enabled===false ? ["Emails are off",""] : m.error ? [+m.tries>=8?"Email failed":"Trying again","bad"] : ["On its way",""]; }
+function mailqBody(m){ return String(m.body||"").split("\n\n--- your message ---")[0]; }
+function mailqHtml(){
+  if(S.missing.has("admin_cr_mail")) return `<div class="empty">Run SQL part 81 in Supabase, then reload.</div>`;
+  const Q=S.mailq||{rows:[]}, L=Q.rows||[], few=S.mailqAll?L:L.slice(0,8), bad=L.filter(m=>!m.sent_at && m.error)[0];
+  return `<div class="row-form" style="margin:0 0 10px"><label class="muted" style="display:flex;gap:7px;align-items:center;font-size:13px"><input type="checkbox" ${Q.enabled?"checked":""} onchange="mailqSet(this.checked)"> Email me each one</label>
+      <button class="btn sm" onclick="mailqTest()" ${S.mailqBusy?"disabled":""}>Send a test</button>${bad?`<span class="tag bad" title="${esc(bad.error)}">An email did not go: ${esc(String(bad.error).slice(0,70))}</span>`:""}</div>
+    ${L.length?`<div style="overflow-x:auto"><table><tbody>${few.map(m=>{ const [w,k]=mailqState(m); return `<tr><td style="white-space:nowrap;vertical-align:top"><span class="tag">${esc((MAILQ[m.kind]||[m.kind])[0])}</span></td>
+      <td><b class="who" style="cursor:pointer" onclick="openPilot('${esc(m.user_id)}')">${esc(m.who||"A pilot")}</b><br><span style="overflow-wrap:anywhere">${esc(mailqBody(m)).replace(/\n/g,"<br>")}</span></td>
+      <td class="num faint" style="white-space:nowrap;vertical-align:top">${ago(m.created_at)}<br><span class="tag ${k}">${esc(w)}</span></td></tr>`; }).join("")}</tbody></table></div>
+      ${L.length>8?`<button class="btn sm" style="margin-top:6px" onclick="S.mailqAll=!S.mailqAll;draw()">${S.mailqAll?"Show fewer":`Show all ${num(L.length)}`}</button>`:""}`:`<div class="empty">Nobody has written yet.</div>`}`;
+}
+async function mailqSet(on){ if(DEMO){ S.mailq.enabled=on; draw(); return; }
+  try{ await rpc("admin_cr_mail_set",{p_enabled:on}); S.mailq=await tryRpc("admin_cr_mail",{},null)||S.mailq; }catch(e){ alert("That did not work: "+(e&&e.message||e)); } draw(); }
+async function mailqTest(){ if(S.mailqBusy) return;
+  if(DEMO){ S.mailq.rows.unshift({id:99,user_id:"p0",kind:"test",who:"You",subject:"Test",body:"If you can read this on your phone, it works.",created_at:new Date().toISOString(),sent_at:null,tries:0,error:null}); draw(); return; }
+  S.mailqBusy=true; draw();
+  try{ await rpc("admin_cr_mail_test",{}); await new Promise(r=>setTimeout(r,5000)); S.mailq=await tryRpc("admin_cr_mail",{},null)||S.mailq; }catch(e){ alert("That did not work: "+(e&&e.message||e)); }
+  S.mailqBusy=false; draw(); }
 function msgsHtml(){
   const raw=(S.msgs||[]).filter(m=>!m.auto_key);           // the automatic ones are counted under Automatic follow-ups
   /* The same words to several pilots within five minutes (the logbook group
@@ -1992,7 +2016,7 @@ async function setPilotLogbook(id, on){
 /* Which SQL part makes each missing piece (Alen, 14 Dec 2026: the banner said part
    57 for everything while the missing function was part 66's). Made from
    rosterview-app/sql: the newest part that defines each function. */
-const SQL_PART_OF={"admin_airline_request_set": 37, "admin_airline_requests": 37, "admin_airlines": 18, "admin_cr_logfiles": 80, "admin_cr_logfile_send": 80, "admin_cr_logfile_auto": 80, "admin_auto_list": 49, "admin_auto_set": 49, "admin_code_delete": 39, "admin_code_set": 39, "admin_code_suggestion_set": 43, "admin_code_suggestions": 43, "admin_codes_seen": 46, "admin_cr_codes": 39, "admin_cr_daily": 58, "admin_cr_departed": 51, "admin_cr_errors": 58, "admin_cr_events": 58, "admin_cr_family": 58, "admin_cr_funnel": 58, "admin_cr_imports": 39, "admin_cr_logbooks": 58, "admin_cr_online": 58, "admin_cr_pilot": 38, "admin_cr_pilots": 38, "admin_cr_screens": 58, "admin_cr_slow": 58, "admin_cr_summary": 58, "admin_delete_pilot": 51, "admin_founders": 65, "admin_hotel_decide": 46, "admin_hotel_delete": 46, "admin_hotels": 46, "admin_logbook_deliver": 64, "admin_logbook_deliveries": 64, "admin_logbook_help": 40, "admin_logbook_help_set": 40, "admin_logbook_turned_on": 66, "admin_logbook_summary": 67, "admin_message_delete": 48, "admin_message_send": 48, "admin_messages_list": 49, "admin_pages_for": 23, "admin_pilot_flag_set": 63, "admin_pilot_flags": 42, "admin_profile_gaps": 50, "admin_profile_nudge": 50, "admin_report": 25, "admin_roster": 23, "admin_set_airline": 27, "hotel_share": 46, "is_admin": 18};
+const SQL_PART_OF={"admin_airline_request_set": 37, "admin_airline_requests": 37, "admin_airlines": 18, "admin_cr_mail": 81, "admin_cr_mail_set": 81, "admin_cr_mail_test": 81, "admin_cr_logfiles": 80, "admin_cr_logfile_send": 80, "admin_cr_logfile_auto": 80, "admin_auto_list": 49, "admin_auto_set": 49, "admin_code_delete": 39, "admin_code_set": 39, "admin_code_suggestion_set": 43, "admin_code_suggestions": 43, "admin_codes_seen": 46, "admin_cr_codes": 39, "admin_cr_daily": 58, "admin_cr_departed": 51, "admin_cr_errors": 58, "admin_cr_events": 58, "admin_cr_family": 58, "admin_cr_funnel": 58, "admin_cr_imports": 39, "admin_cr_logbooks": 58, "admin_cr_online": 58, "admin_cr_pilot": 38, "admin_cr_pilots": 38, "admin_cr_screens": 58, "admin_cr_slow": 58, "admin_cr_summary": 58, "admin_delete_pilot": 51, "admin_founders": 65, "admin_hotel_decide": 46, "admin_hotel_delete": 46, "admin_hotels": 46, "admin_logbook_deliver": 64, "admin_logbook_deliveries": 64, "admin_logbook_help": 40, "admin_logbook_help_set": 40, "admin_logbook_turned_on": 66, "admin_logbook_summary": 67, "admin_message_delete": 48, "admin_message_send": 48, "admin_messages_list": 49, "admin_pages_for": 23, "admin_pilot_flag_set": 63, "admin_pilot_flags": 42, "admin_profile_gaps": 50, "admin_profile_nudge": 50, "admin_report": 25, "admin_roster": 23, "admin_set_airline": 27, "hotel_share": 46, "is_admin": 18};
 function sqlPartsNeeded(){
   const miss=[...(S.missing||[])], parts=[...new Set(miss.map(f=>SQL_PART_OF[f]).filter(Boolean))].sort((a,b)=>a-b);
   const other=miss.filter(f=>!SQL_PART_OF[f]);
@@ -2714,6 +2738,10 @@ function demoData(){
      created_at:new Date(now-2*min).toISOString(),updated_at:new Date(now-2*min).toISOString()},
     {id:"lb2",user_id:"p5",pilot:"Priya Nair",email:"priya.nair@example.test",airline:"AJX",name:"Export Flights.txt",format:"logten",reason:"The preview did not look right to the pilot.",bytes:1208000,app_tag:"R235",status:"new",reply:null,
      created_at:new Date(now-9*3600000).toISOString(),updated_at:new Date(now-9*3600000).toISOString()}];
+  S.mailq={enabled:true, rows:[
+    {id:3,user_id:"p5",kind:"reply",who:"Priya Nair #20685, AJX",subject:"",body:"Great, thank you! One more thing: can it show night hours too?\n\n--- your message ---\nYour logbook file",created_at:new Date(now-4*60000).toISOString(),sent_at:new Date(now-4*60000).toISOString(),tries:1,error:null},
+    {id:2,user_id:"p7",kind:"airline",who:"Omar Haddad #20959",subject:"",body:"Airline: Example Airways\nRoster page: https://crew.example-airways.example\n\nTimes on the roster are UTC.",created_at:new Date(now-14*60000).toISOString(),sent_at:null,tries:2,error:"HTTP 429 daily_quota_exceeded"},
+    {id:1,user_id:"p4",kind:"logfile",who:"Marta Ruiz, UX",subject:"",body:"File: LogTen Export 2026.txt (logten)\nWhy: No date column was found.",created_at:new Date(now-9*3600000).toISOString(),sent_at:new Date(now-9*3600000).toISOString(),tries:1,error:null}]};
   S.lbf={auto:{enabled:true,hours:24}, files:[
     {id:"lb1",kind:"waiting",file_n:0,file_min:0,book_n:0,book_min:0,later:0,days:null,answered_at:null,answered_by:null,text:"Hi Marta, we have your logbook file (LogTen Export 2026.txt), thank you. We will look at it and write to you here. You don't need to do anything, and you can keep using your logbook."},
     {id:"lb2",kind:"match",file_n:1210,file_min:182430,book_n:1210,book_min:182427,later:1210,days:"20 Oct 2019",answered_at:null,answered_by:null,text:"Hi Priya, thanks for sending your logbook file (Export Flights.txt). We compared it with your logbook: all 1,210 flights are in, and the total is 3,040:27, against 3,040:30 in the file. The difference is on 20 Oct 2019. If something still looks wrong to you, reply here and tell us what."}]};
