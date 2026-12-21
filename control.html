@@ -171,7 +171,7 @@ tr.oldbug td{opacity:.5} tr.oldbug:hover td{opacity:.85}
 /* the pilot drawer */
 /* the six pages */
 .ctabs{display:flex; gap:4px; flex-wrap:wrap; margin:0 0 16px; border-bottom:1px solid var(--line); padding-bottom:0}
-.ctabs button{border:none; background:none; font:inherit; font-size:14px; font-weight:650; color:var(--sub); padding:10px 14px; cursor:pointer;
+.ctabs button{border:none; background:none; font:inherit; font-size:14px; font-weight:650; color:var(--sub); padding:10px 10px; cursor:pointer;
   border-bottom:2px solid transparent; margin-bottom:-1px; display:inline-flex; align-items:center; gap:7px}
 .ctabs button:hover{color:var(--ink)}
 .ctabs button.on{color:var(--ink); border-bottom-color:var(--ink)}
@@ -242,6 +242,7 @@ body.pilot-open::after{content:""; position:fixed; inset:0; background:rgba(5,8,
 .gate input{border:1px solid var(--line); background:var(--card); border-radius:12px; padding:12px 13px; font-size:15px}
 .gate .btn{padding:12px; font-size:15px}
 .gate .err{color:var(--bad-ink); font-size:13px; min-height:18px}
+.chk{border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:12px; min-width:0} .chk-h{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px}
 .sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0)}
 
   .msgc textarea, .msgc input{box-sizing:border-box; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--ink); font:inherit}
@@ -473,6 +474,8 @@ async function load(){
     S.auto=await tryRpc("admin_auto_list",{},[]) || [];
     S.gaps=await tryRpc("admin_profile_gaps",{},[]) || [];
     S.family=await tryRpc("admin_cr_family",{},[]) || [];
+    S.checks=await tryRpc("admin_cr_data_checks",{},[]) || [];
+    S.checkLog=await tryRpc("admin_cr_data_log",{},[]) || [];
     S.logbooks=await tryRpc("admin_cr_logbooks",{},[]) || [];
     S.slow=await tryRpc("admin_cr_slow",{p_days:14},[]) || [];
     S.ai=await tryRpc("admin_cr_ai",{p_days:30},null);
@@ -571,6 +574,12 @@ function draw(){
       ${S.tab==="ai"?`
       <section class="card c12" aria-labelledby="hAi"><h2 id="hAi">AI readings</h2>
         <div class="cap">Rosters and logbooks the AI read, last 30 days. Only who, when, which model and how many tokens are kept: never a roster or a logbook. You are not counted.</div>${aiHtml()}</section>
+      `:""}
+      ${S.tab==="check"?`
+      <section class="card c12" aria-labelledby="hChk"><h2 id="hChk">Flights that cannot be right</h2>
+        <div class="cap">Every roster is looked through each time this page loads: flights over 20 hours, airports that are none, UTC times where local ones belong, the same flight twice, months over 110 hours. "Put right" uses the pilot's own last saved airline page. The pilot is not asked and gets no message.</div>${checksHtml()}</section>
+      <section class="card c12" aria-labelledby="hChkL"><h2 id="hChkL">What was put right</h2>
+        <div class="cap">Newest first. What was there before is kept, so each one can be taken back.</div>${checkLogHtml()}</section>
       `:""}
       ${S.tab==="usage"?`
       <section class="card c7" aria-labelledby="hBugs"><h2 id="hBugs">Bugs pilots hit</h2><div class="cap">Last 14 days, grouped by message, most pilots first. Greyed: not seen on the version most pilots have</div>${bugsHtml()}</section>
@@ -700,7 +709,7 @@ function needUnclear(){ try{ localStorage.removeItem(NEED_DONE_KEY); }catch(e){}
    read"). The same kind of thing is one line ("3 old logbooks would not import:
    Marta, Aiko, Tom"), opened with a tap; the worst and biggest come first; a
    line that arrived since your last visit says NEW. */
-const NEED_GROUPS={lbfile:["logbook file sent that won't import","logbook files sent that won't import"], request:["airline request to answer","airline requests to answer"],
+const NEED_GROUPS={check:["pilot with flights that cannot be right","pilots with flights that cannot be right"], lbfile:["logbook file sent that won't import","logbook files sent that won't import"], request:["airline request to answer","airline requests to answer"],
   lbfail:["old logbook would not import","old logbooks would not import"], empty:["roster import read nothing","roster imports read nothing"],
   noroster:["new pilot with no roster yet","new pilots with no roster yet"], airline:["airline with pilots but no way in","airlines with pilots but no way in"], bug:["bug on 2 or more phones","bugs on 2 or more phones"]};
 function needIsNew(n){ return NEED_PREV && Date.parse(n.at||"")>NEED_PREV; }
@@ -716,7 +725,7 @@ function needHtml(){
     ${cleared?`<a href="#" onclick="event.preventDefault();needUnclear()">${num(cleared)} cleared · show them again</a>`:""}</div>`;
   if(!out.length) return `<div class="empty">Nothing waiting on you.</div>${cleared?foot:""}`;
   const one=(n,kid)=>{ const k=needKey(n);
-    return `<div class="ni"${n.uid?` style="cursor:pointer" onclick="openPilot('${esc(n.uid)}')"`:""}>
+    return `<div class="ni"${n.tab?` style="cursor:pointer" onclick="setTab('${esc(n.tab)}')"`:n.uid?` style="cursor:pointer" onclick="openPilot('${esc(n.uid)}')"`:""}>
     <i class="dot ${n.dot}"></i><div style="flex:1;min-width:0"><b>${n.t}${needIsNew(n)?`<span class="newtag">new</span>`:""}</b><span>${n.s} · ${ago(n.at)}</span></div>
     <button class="nix" title="Clear this" aria-label="Clear this" onclick='event.stopPropagation();needClear([${esc(JSON.stringify(k))}])'>✕</button></div>`; };
   const html=list.map(G=>{
@@ -733,6 +742,8 @@ function needHtml(){
 }
 function needList(){
   const out=[];
+  checkGroups().filter(g=>g.fixN).forEach(g=>{ const p=checkWho(g.uid); out.push({at:g.rows.filter(c=>c.page).map(c=>String((c.duty||{}).date||"")).sort().pop()+"T12:00:00Z", dot:"bad", uid:g.uid, tab:"check", g:"check", who:p.pilot||"A pilot",
+    t:`${esc(p.pilot||"A pilot")} has ${num(g.fixN)} flight${g.fixN===1?"":"s"} that cannot be right`, s:`One press under Data check puts ${g.fixN===1?"it":"them"} right`}); });
   (S.lbhelp||[]).filter(h=>h.status==="new").forEach(h=>out.push({at:h.created_at, dot:"bad", uid:h.user_id, g:"lbfile", who:h.pilot,
     t:`${esc(h.pilot)} sent a logbook file that won't import`, s:`${esc(h.name||"")} · ${esc(h.reason||"")} · under Requests`}));
   (S.requests||[]).filter(r=>r.status==="new").forEach(r=>out.push({at:r.updated_at, dot:"warn", g:"request", who:r.airline, uid:r.user_id,
@@ -1483,6 +1494,67 @@ async function saveAuto(key, over){
 }
 
 /* ---------- crew hotels (part 46) ---------- */
+/* DATA CHECK (part 77, 21 Dec 2026). A month said 106 hours because one flight was 31 hours
+   long, and only chance showed it. The server lists what cannot be right; where the pilot's
+   last saved page has the flight, one press puts it back as the page had it. */
+const CHECK_KIND={long:["Too long","longer than 20 hours, or no time at all"], airport:["Not an airport","the from or to is no airport"], clock:["UTC times","the page's times, but in UTC"],
+  twice:["Twice","the same flight two times"], month:["Over 110 hours","more than a month allows"]};
+function checkGroups(){
+  const by={}; (S.checks||[]).forEach(c=>{ const g=by[c.user_id]||(by[c.user_id]={uid:c.user_id, rows:[], months:new Set(), kinds:{}, fix:new Set(), fixN:0});
+    g.rows.push(c); g.months.add(c.month); g.kinds[c.kind]=(g.kinds[c.kind]||0)+1; if(c.page && c.duty_id){ g.fix.add(c.month); g.fixN++; } });
+  return Object.values(by).sort((a,b)=>b.fixN-a.fixN || b.rows.length-a.rows.length);
+}
+const checkWord=k=>(CHECK_KIND[k]||[k])[0].replace(/^[A-Z](?=[a-z])/,c=>c.toLowerCase());
+const checkWho=uid=>(S.pilots||[]).find(p=>p.id===uid)||{};
+const checkLeg=d=>d ? `${esc(d.from||"?")}–${esc(d.to||"?")} ${esc(d.dep||"")}–${esc(d.arr||"")}` : "";
+const checkHm=m=>m==null||m===0 ? "" : Math.floor(m/60)+":"+String(m%60).padStart(2,"0");
+function checksHtml(){
+  if(S.missing.has("admin_cr_data_checks")) return `<div class="empty">Run SQL part 77 in Supabase, then reload.</div>`;
+  const G=checkGroups(); if(!G.length) return `<div class="empty">Nothing wrong found in any roster.</div>`;
+  return G.map(g=>{ const p=checkWho(g.uid), open=S.checkOpen===g.uid, busy=S.checkBusy===g.uid;
+    const show=g.rows.slice().sort((a,b)=>(b.page?1:0)-(a.page?1:0) || String((b.duty||{}).date||b.month).localeCompare(String((a.duty||{}).date||a.month))), few=open?show:show.slice(0,6);
+    return `<div class="chk"><div class="chk-h"><div style="min-width:0;flex:1 1 240px"><b class="who" style="cursor:pointer" onclick="openPilot('${esc(g.uid)}')">${esc(p.pilot||"A pilot")}</b>
+        <span class="muted">${esc([p.staff?"#"+p.staff:"",p.airline?airlinePretty(p.airline)||p.airline:""].filter(Boolean).join(" · "))}</span><br>
+        <span class="faint">${Object.keys(g.kinds).map(k=>`${num(g.kinds[k])} ${esc(checkWord(k))}`).join(" · ")}, in ${num(g.months.size)} month${g.months.size===1?"":"s"}</span></div>
+      ${g.fixN?`<button class="btn sm primary" ${busy?"disabled":""} onclick="checkFix('${esc(g.uid)}')">${busy?"Working…":`Put ${num(g.fixN)} right`}</button>`:`<span class="tag" title="No saved page has these flights">no page to go by</span>`}
+      <button class="btn sm" ${busy?"disabled":""} onclick="checkLeave('${esc(g.uid)}')">Leave as is</button></div>
+      <div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Flight</th><th>What is wrong</th><th>In the roster</th><th>On the saved page</th></tr></thead><tbody>
+      ${few.map(c=>{ const d=c.duty||{}; return `<tr><td style="white-space:nowrap">${esc(d.date||c.month)}</td><td>${esc(d.no||"–")}</td><td><span class="tag bad" title="${esc((CHECK_KIND[c.kind]||["",""])[1])}">${esc((CHECK_KIND[c.kind]||[c.kind])[0])}</span></td>
+        <td style="white-space:nowrap">${c.duty?checkLeg(d):""} <span class="faint">${checkHm(c.minutes)}</span></td><td style="white-space:nowrap">${c.page?checkLeg(c.page):`<span class="faint">–</span>`}</td></tr>`; }).join("")}</tbody></table></div>
+      ${show.length>6?`<button class="btn sm" style="margin-top:6px" onclick="S.checkOpen=${open?"null":`'${esc(g.uid)}'`};draw()">${open?"Show fewer":`Show all ${num(show.length)}`}</button>`:""}</div>`; }).join("");
+}
+function checkLogHtml(){
+  const L=S.checkLog||[]; if(!L.length) return `<div class="empty">Nothing yet.</div>`;
+  return `<div style="overflow-x:auto"><table><tbody>${L.map(l=>{ const p=checkWho(l.user_id), n=(l.was||[]).length;
+    return `<tr><td class="muted" style="white-space:nowrap">${ago(l.at)}</td><td><b>${esc(p.pilot||"A pilot")}</b></td><td>${l.action==="fixed"?`${num(n)} flight${n===1?"":"s"} put right in ${esc(l.month)}<br><span class="faint">${(l.was||[]).slice(0,8).map(w=>{ const x=(l.now_is||[]).find(z=>z.id===w.id)||{}; return `${esc(w.no||"")}: ${checkLeg(w)} → ${checkLeg(x)}`; }).join("<br>")}</span>`
+      :`Left as is: ${esc(checkWord(l.kind))}${l.month==="*"?", all months":" in "+esc(l.month)}`}</td>
+      <td class="num">${l.undone_at?`<span class="faint">taken back</span>`:`<button class="btn sm" onclick="checkUndo(${+l.id})">Take back</button>`}</td></tr>`; }).join("")}</tbody></table></div>`;
+}
+async function checkReload(){ S.checks=await tryRpc("admin_cr_data_checks",{},[]) || []; S.checkLog=await tryRpc("admin_cr_data_log",{},[]) || []; S.checkBusy=null; draw(); }
+async function checkFix(uid){
+  const g=checkGroups().find(x=>x.uid===uid); if(!g || !g.fixN || S.checkBusy) return; const p=checkWho(uid);
+  if(!confirm(`Put ${g.fixN} flight${g.fixN===1?"":"s"} of ${p.pilot||"this pilot"} back as the airline page had ${g.fixN===1?"it":"them"}? (${[...g.fix].sort().join(", ")})\n\nYou can take it back below.`)) return;
+  if(DEMO){ const done=S.checks.filter(c=>c.user_id===uid && c.page); S.checks=S.checks.filter(c=>!done.includes(c)); (S.checkLog=S.checkLog||[]).unshift({id:Date.now(),user_id:uid,month:[...g.fix][0],action:"fixed",kind:"",was:done.map(c=>c.duty),now_is:done.map(c=>Object.assign({},c.duty,c.page)),at:new Date().toISOString()}); draw(); return; }
+  S.checkBusy=uid; draw(); let n=0;
+  try{ for(const m of [...g.fix].sort()) n+=+(await rpc("admin_cr_data_fix",{p_user:uid,p_month:m}))||0; }
+  catch(e){ alert("Not all of it was done: "+(e&&e.message||e)); }
+  await checkReload(); if(!n) alert("Nothing was changed: the roster has changed since this page loaded.");
+}
+async function checkLeave(uid){
+  const g=checkGroups().find(x=>x.uid===uid); if(!g || S.checkBusy) return; const p=checkWho(uid);
+  if(!confirm(`Leave ${p.pilot||"this pilot"}'s ${g.rows.length} flight${g.rows.length===1?"":"s"} as they are, and take them off this list?\n\nA new one from next month on will still show.`)) return;
+  if(DEMO){ S.checks=S.checks.filter(c=>c.user_id!==uid); draw(); return; }
+  S.checkBusy=uid; draw();
+  try{ for(const k of Object.keys(g.kinds)) await rpc("admin_cr_data_leave",{p_user:uid,p_month:g.months.size===1?[...g.months][0]:"*",p_kind:k}); }
+  catch(e){ alert("That did not work: "+(e&&e.message||e)); }
+  await checkReload();
+}
+async function checkUndo(id){
+  if(!confirm("Take this back? The flights go back to what they were before.")) return;
+  if(DEMO){ (S.checkLog.find(l=>l.id===id)||{}).undone_at=new Date().toISOString(); draw(); return; }
+  try{ await rpc("admin_cr_data_undo",{p_id:id}); }catch(e){ alert("That did not work: "+(e&&e.message||e)); }
+  await checkReload();
+}
 function hotelsHtml(){
   if(S.missing.has("admin_hotels")) return `<div class="empty">Run SQL part 46 in Supabase, then reload.</div>`;
   const rows=S.hotels||[], wait=rows.filter(h=>h.status==="pending"), ok=rows.filter(h=>h.status==="approved");
@@ -2314,13 +2386,14 @@ document.addEventListener("keydown", e=>{ if(e.key!=="Escape") return;
 /* ---------- six pages instead of one long one ----------
    Everything was on one screen and it read as noise. Each page is one job;
    the number on a tab is what is waiting for you there. */
-const TABS=[["today","Today"],["pilots","Pilots"],["rosters","Rosters & codes"],["messages","Messages"],["requests","Requests"],["logbook","Logbooks"],["family","Family"],["ai","AI"],["usage","Bugs & usage"],["walk","Walk the app"]];
+const TABS=[["today","Today"],["pilots","Pilots"],["rosters","Rosters & codes"],["messages","Messages"],["requests","Requests"],["logbook","Logbooks"],["family","Family"],["check","Data check"],["ai","AI"],["usage","Bugs & usage"],["walk","Walk the app"]];
 function tabCount(k){
   try{
     if(k==="today"){ const d=needDone(); return new Set(needList().filter(n=>!d.has(needKey(n))).map(n=>n.g||n.t)).size; }
     if(k==="pilots") return gapTodo().length;
     if(k==="rosters") return (S.codes||[]).filter(c=>!c.named_type && !notACode(c.airline,c) && !(S.sugg||[]).some(s=>s.airline===c.airline&&s.code===c.code)).length + (S.sugg||[]).length + (S.hotels||[]).filter(h=>h.status==="pending").length;
     if(k==="requests") return (S.requests||[]).filter(r=>r.status==="new").length + (S.lbhelp||[]).filter(h=>h.status==="new").length;
+    if(k==="check") return checkGroups().length;
     if(k==="logbook") return (S.logbooks||[]).filter(l=>lbState(l)[0]==="Import failed").length;
     if(k==="usage") return (S.errors||[]).filter(b=>+b.pilots>=2).length;
   }catch(e){}
@@ -2433,6 +2506,11 @@ function demoData(){
     app_tag:i<7?"R167":"R166", months:i===8||i===11?0:1+(i%4), log_entries:i===0?912:(i===3?140:(i===5?36:null)), errors_7d:i===3?2:(i===8?1:0)}));
   S.logbooks=[0,3,5].map(i=>{ const p=S.pilots[i]; return {id:p.id,pilot:p.pilot,airline:p.airline,rank:p.rank,app_tag:"R193",last_seen:p.last_seen,entries:p.log_entries,minutes:p.log_entries*415,backed_up:new Date(now-i*day-3600000).toISOString(),imports:i===3?2:1,last_import:new Date(now-30*day).toISOString(),import_format:["CrewLounge","","","mccPILOTLOG","","A spreadsheet"][i],import_rows:p.log_entries+4,import_added:p.log_entries,failed:0,last_failed:null,fail_reason:null,saved_30d:i===5?0:9,opened_30d:i===5?0:22,last_opened:new Date(now-(i===5?40:1)*day).toISOString(),setup_at:null,switched_on:i===3?true:null}; })
     .concat([{id:"p9",pilot:"Tom Brown",airline:"AJX",rank:"Second Officer",app_tag:"R193",entries:null,minutes:null,backed_up:null,imports:0,failed:2,last_failed:new Date(now-day).toISOString(),fail_reason:"no date column",saved_30d:0,opened_30d:3,last_opened:new Date(now-day).toISOString(),setup_at:null,switched_on:true}]);
+  { const D=(id,date,no,f,t,dep,arr)=>({id,type:"flight",date,no,from:f,to:t,dep,arr}); S.checkLog=S.checkLog||[]; S.checks=S.checks||[
+    {user_id:"p4",month:"2026-11",duty_id:"a",kind:"airport",minutes:1880,duty:D("a","2026-11-18","ND805","IAI","BKK","09:51","17:11"),page:D("a","2026-11-18","ND805","FRA","BKK","18:51","02:11")},
+    {user_id:"p4",month:"2026-11",duty_id:"b",kind:"clock",minutes:410,duty:D("b","2026-11-16","ND842","SIN","FRA","02:42","09:32"),page:D("b","2026-11-16","ND842","SIN","FRA","11:42","18:32")},
+    ...Array.from({length:9},(_,i)=>({user_id:"p6",month:"2025-0"+(i+1),duty_id:"c"+i,kind:"long",minutes:2700+i*60,duty:D("c"+i,"2025-0"+(i+1)+"-05","","FRA","CPT","02:35","00:50"),page:null})),
+    {user_id:"p2",month:"2026-10",duty_id:null,kind:"month",minutes:6900,duty:null,page:null}]; }
   S.family=[{id:"p1",pilot:"Kenji Sato",airline:"AJX",rank:"Captain",made_at:new Date(now-20*day).toISOString(),asks_shown:true,people:2,looked_7d:1,last_look:new Date(now-3*3600000).toISOString(),members:[{name:"Mum",joined_at:new Date(now-19*day).toISOString(),last_seen:new Date(now-3*3600000).toISOString()},{name:"Hana",joined_at:new Date(now-12*day).toISOString(),last_seen:null}]},{id:"p5",pilot:"Priya Nair",airline:"AJX",rank:"First Officer",made_at:new Date(now-2*day).toISOString(),asks_shown:false,people:0,looked_7d:0,last_look:null,members:[]}];
   S.ai={days:30, month_reads:146, month:[{model:"claude-haiku-5-5",reads:118,in_tokens:402000,out_tokens:236000},{model:"claude-sonnet-5-5",reads:28,in_tokens:96000,out_tokens:88000}],
     daily:Array.from({length:22},(_,i)=>({day:new Date(now-(21-i)*day).toISOString().slice(0,10), roster:Math.round(rnd()*8), logbook:Math.round(rnd()*rnd()*12), failed:rnd()<.2?1:0})),
