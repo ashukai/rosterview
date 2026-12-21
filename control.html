@@ -476,6 +476,8 @@ async function load(){
     S.family=await tryRpc("admin_cr_family",{},[]) || [];
     S.checks=await tryRpc("admin_cr_data_checks",{},[]) || [];
     S.checkLog=await tryRpc("admin_cr_data_log",{},[]) || [];
+    S.crewChk=await tryRpc("admin_cr_crew_list",{},[]) || [];
+    S.logChk=await tryRpc("admin_cr_log_checks",{},[]) || [];
     S.logbooks=await tryRpc("admin_cr_logbooks",{},[]) || [];
     S.slow=await tryRpc("admin_cr_slow",{p_days:14},[]) || [];
     S.ai=await tryRpc("admin_cr_ai",{p_days:30},null);
@@ -576,6 +578,10 @@ function draw(){
         <div class="cap">Rosters and logbooks the AI read, last 30 days. Only who, when, which model and how many tokens are kept: never a roster or a logbook. You are not counted.</div>${aiHtml()}</section>
       `:""}
       ${S.tab==="check"?`
+      <section class="card c12" aria-labelledby="hCrw"><h2 id="hCrw">Who may see colleagues</h2>
+        <div class="cap">A pilot opens colleagues' rosters once their own import has flights their airline flies. The server does that by itself. Here are the ones it could not vouch for, and whoever came in lately.</div>${crewChkHtml()}</section>
+      <section class="card c12" aria-labelledby="hLgc"><h2 id="hLgc">Logbooks to look at</h2>
+        <div class="cap">Flights whose times differ from the airline's own page, or whose hours cannot fit. A logbook is the pilot's legal record, so nothing here changes one. "Write to them" opens the message, already written.</div>${logChkHtml()}</section>
       <section class="card c12" aria-labelledby="hChk"><h2 id="hChk">Flights that cannot be right</h2>
         <div class="cap">Every roster is looked through each time this page loads: flights over 20 hours, airports that are none, UTC times where local ones belong, the same flight twice, months over 110 hours. "Put right" uses the pilot's own last saved airline page. The pilot is not asked and gets no message.</div>${checksHtml()}</section>
       <section class="card c12" aria-labelledby="hChkL"><h2 id="hChkL">What was put right</h2>
@@ -709,7 +715,7 @@ function needUnclear(){ try{ localStorage.removeItem(NEED_DONE_KEY); }catch(e){}
    read"). The same kind of thing is one line ("3 old logbooks would not import:
    Marta, Aiko, Tom"), opened with a tap; the worst and biggest come first; a
    line that arrived since your last visit says NEW. */
-const NEED_GROUPS={check:["pilot with flights that cannot be right","pilots with flights that cannot be right"], lbfile:["logbook file sent that won't import","logbook files sent that won't import"], request:["airline request to answer","airline requests to answer"],
+const NEED_GROUPS={crew:["pilot to let in or close","pilots to let in or close"], check:["pilot with flights that cannot be right","pilots with flights that cannot be right"], lbfile:["logbook file sent that won't import","logbook files sent that won't import"], request:["airline request to answer","airline requests to answer"],
   lbfail:["old logbook would not import","old logbooks would not import"], empty:["roster import read nothing","roster imports read nothing"],
   noroster:["new pilot with no roster yet","new pilots with no roster yet"], airline:["airline with pilots but no way in","airlines with pilots but no way in"], bug:["bug on 2 or more phones","bugs on 2 or more phones"]};
 function needIsNew(n){ return NEED_PREV && Date.parse(n.at||"")>NEED_PREV; }
@@ -742,6 +748,8 @@ function needHtml(){
 }
 function needList(){
   const out=[];
+  crewWait().forEach(c=>{ const p=checkWho(c.user_id); out.push({at:p.joined||p.last_seen||"", dot:"warn", uid:c.user_id, tab:"check", g:"crew", who:p.pilot||"A pilot",
+    t:`${esc(p.pilot||"A pilot")} says they fly for ${esc(airlinePretty(c.airline)||c.airline)}: do they?`, s:`Their flights did not settle it. Let them in or close it under Data check`}); });
   checkGroups().filter(g=>g.fixN).forEach(g=>{ const p=checkWho(g.uid); out.push({at:g.rows.filter(c=>c.page).map(c=>String((c.duty||{}).date||"")).sort().pop()+"T12:00:00Z", dot:"bad", uid:g.uid, tab:"check", g:"check", who:p.pilot||"A pilot",
     t:`${esc(p.pilot||"A pilot")} has ${num(g.fixN)} flight${g.fixN===1?"":"s"} that cannot be right`, s:`One press under Data check puts ${g.fixN===1?"it":"them"} right`}); });
   (S.lbhelp||[]).filter(h=>h.status==="new").forEach(h=>out.push({at:h.created_at, dot:"bad", uid:h.user_id, g:"lbfile", who:h.pilot,
@@ -1360,6 +1368,7 @@ async function sendMsg(k){
   if(!confirm("Send to "+label+"?\n\n"+(t?t+"\n":"")+b)) return;
   if(DEMO){ S.msgs.unshift({id:Date.now(), to_label:k==="p"?label:(all?"Everyone":"Everyone at "+air), to_user:to, title:t, body:b, created_at:new Date().toISOString(), reads:0, replies:[]}); S.msgForm[k]={}; draw(); return; }
   try{ await rpc("admin_message_send",{p_to:to, p_airline:air, p_all:all, p_title:t, p_body:b}); S.msgForm[k]={};
+    if(k==="p" && to && t==="Your logbook: worth a look"){ try{ await rpc("admin_cr_log_mark",{p_user:to,p_action:"told"}); S.logChk=await tryRpc("admin_cr_log_checks",{},[]) || []; }catch(e){} }
     S.msgs=await tryRpc("admin_messages_list",{},[])||[]; draw(); }
   catch(e){ alert(/admin_message_send|PGRST202|does not exist/.test(e.message)?"Run SQL part 48 first.":"Couldn't send: "+e.message); }
 }
@@ -1522,6 +1531,74 @@ function checksHtml(){
       ${few.map(c=>{ const d=c.duty||{}; return `<tr><td style="white-space:nowrap">${esc(d.date||c.month)}</td><td>${esc(d.no||"–")}</td><td><span class="tag bad" title="${esc((CHECK_KIND[c.kind]||["",""])[1])}">${esc((CHECK_KIND[c.kind]||[c.kind])[0])}</span></td>
         <td style="white-space:nowrap">${c.duty?checkLeg(d):""} <span class="faint">${checkHm(c.minutes)}</span></td><td style="white-space:nowrap">${c.page?checkLeg(c.page):`<span class="faint">–</span>`}</td></tr>`; }).join("")}</tbody></table></div>
       ${show.length>6?`<button class="btn sm" style="margin-top:6px" onclick="S.checkOpen=${open?"null":`'${esc(g.uid)}'`};draw()">${open?"Show fewer":`Show all ${num(show.length)}`}</button>`:""}</div>`; }).join("");
+}
+/* WHO MAY SEE COLLEAGUES (part 78, 21 Dec 2026). The airline on a profile is what somebody typed. */
+const CREW_STATE={wait:["Waiting for you","bad"], import:["No roster yet",""], closed:["Closed by you","bad"], ok:["Open","ok"]};
+const crewWait=()=>(S.crewChk||[]).filter(c=>c.state==="wait" && +c.colleagues>0);
+function crewWhy(c){
+  if(c.state==="ok") return c.how==="owner" ? "you let them in" : c.how==="before" ? "had imported before the check began" : "their flights are the airline's";
+  if(c.state==="closed") return "they see names only, whatever they import";
+  if(c.state==="import") return "sees names only until they import";
+  if(!+c.colleagues) return "nobody to see yet, nothing for you to do";
+  return `${num(c.known)} of ${num(c.flights)} flights are ones a colleague flies, ${c.page?"a page of the airline was saved":"no page of the airline was saved"}`;
+}
+function crewChkHtml(){
+  if(S.missing.has("admin_cr_crew_list")) return `<div class="empty">Run SQL part 78 in Supabase, then reload.</div>`;
+  const rank={wait:0,closed:1,import:2,ok:3}, L=(S.crewChk||[]).filter(c=>!(c.state==="ok" && c.how==="before")).sort((a,b)=>((a.state==="wait"&&!+a.colleagues)?1.5:rank[a.state])-((b.state==="wait"&&!+b.colleagues)?1.5:rank[b.state]));
+  if(!L.length) return `<div class="empty">Everyone is checked. Nobody is waiting.</div>`;
+  const few=S.crewAll?L:L.slice(0,8);
+  return `<div style="overflow-x:auto"><table><tbody>${few.map(c=>{ const p=checkWho(c.user_id), [w,k]=c.state==="wait"&&!+c.colleagues ? ["First there",""] : CREW_STATE[c.state]||[c.state,""];
+    return `<tr><td><b class="who" style="cursor:pointer" onclick="openPilot('${esc(c.user_id)}')">${esc(p.pilot||"A pilot")}</b> <span class="muted">${esc([p.staff?"#"+p.staff:"",airlinePretty(c.airline)||c.airline].filter(Boolean).join(" · "))}</span><br><span class="faint">${esc(crewWhy(c))}${p.joined?" · joined "+ago(p.joined):""}</span></td>
+      <td><span class="tag ${k}">${esc(w)}</span></td>
+      <td class="num" style="white-space:nowrap">${c.state==="ok"?`<button class="btn sm" ${S.crewBusy?"disabled":""} onclick="crewSet('${esc(c.user_id)}',false)">Close</button>`
+        :`<button class="btn sm ${c.state==="wait"&&+c.colleagues?"primary":""}" ${S.crewBusy?"disabled":""} onclick="crewSet('${esc(c.user_id)}',true)">Let in</button>${c.state==="wait"&&+c.colleagues?` <button class="btn sm" ${S.crewBusy?"disabled":""} onclick="crewSet('${esc(c.user_id)}',false)">Close</button>`:""}`}</td></tr>`; }).join("")}</tbody></table></div>
+    ${L.length>8?`<button class="btn sm" style="margin-top:6px" onclick="S.crewAll=!S.crewAll;draw()">${S.crewAll?"Show fewer":`Show all ${num(L.length)}`}</button>`:""}`;
+}
+async function crewSet(uid, open){
+  const c=(S.crewChk||[]).find(x=>x.user_id===uid)||{}, p=checkWho(uid), n=p.pilot||"this pilot"; if(S.crewBusy) return;
+  if(!confirm(open ? `Let ${n} in? They will see every Open roster at ${airlinePretty(c.airline)||c.airline}.\n\nOnly do this if you know they fly there.` : `Close colleagues' rosters for ${n}?\n\nThey keep their own roster and still see names. Importing will not open it again; only you can. They get no message.`)) return;
+  if(DEMO){ c.state=open?"ok":"closed"; c.how="owner"; draw(); return; }
+  S.crewBusy=true; draw();
+  try{ await rpc("admin_cr_crew_set",{p_user:uid,p_open:open}); }catch(e){ alert("That did not work: "+(e&&e.message||e)); }
+  S.crewChk=await tryRpc("admin_cr_crew_list",{},[]) || []; S.crewBusy=false; draw();
+}
+/* LOGBOOKS TO LOOK AT (part 79). Looks only. */
+const LOGCHK={page:["Differs from the page","the airline's page has other times"], long:["Too long","longer than 20 hours"], hours:["Hours don't fit","more or fewer hours than the times give"], twice:["Twice","the same flight two times"]};
+function logChkGroups(){ const by={}; (S.logChk||[]).forEach(c=>{ (by[c.user_id]=by[c.user_id]||{uid:c.user_id,rows:[]}).rows.push(c); });
+  return Object.values(by).sort((a,b)=>(a.rows.every(r=>r.told_at)?1:0)-(b.rows.every(r=>r.told_at)?1:0) || b.rows.length-a.rows.length); }
+const logChkIn=e=>`${esc(e.out||"?")}–${esc(e.in||"?")} UTC`;
+function logChkHtml(){
+  if(S.missing.has("admin_cr_log_checks")) return `<div class="empty">Run SQL part 79 in Supabase, then reload.</div>`;
+  const G=logChkGroups(); if(!G.length) return `<div class="empty">Every logbook agrees with its pages, and every flight's hours fit.</div>`;
+  return G.map(g=>{ const p=checkWho(g.uid), told=g.rows.map(r=>r.told_at).filter(Boolean).sort().pop(), open=S.logChkOpen===g.uid, few=open?g.rows:g.rows.slice(0,6);
+    return `<div class="chk"><div class="chk-h"><div style="min-width:0;flex:1 1 240px"><b class="who" style="cursor:pointer" onclick="openPilot('${esc(g.uid)}')">${esc(p.pilot||"A pilot")}</b>
+        <span class="muted">${esc([p.staff?"#"+p.staff:"",p.airline?airlinePretty(p.airline)||p.airline:""].filter(Boolean).join(" · "))}</span><br>
+        <span class="faint">${num(g.rows.length)} flight${g.rows.length===1?"":"s"}${told?" · you wrote "+ago(told):""}</span></div>
+      <button class="btn sm ${told?"":"primary"}" onclick="logChkWrite('${esc(g.uid)}')">Write to them</button>
+      <button class="btn sm" onclick="logChkLeave('${esc(g.uid)}')">Leave as is</button></div>
+      <div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Flight</th><th>What we see</th><th>In the logbook</th><th>On the airline's page</th></tr></thead><tbody>
+      ${few.map(c=>{ const e=c.entry||{}; return `<tr><td style="white-space:nowrap">${esc(e.date||"")}</td><td style="white-space:nowrap">${esc([e.no,(e.from||"?")+"–"+(e.to||"?")].filter(Boolean).join(" "))}</td>
+        <td><span class="tag warn" title="${esc((LOGCHK[c.kind]||["",""])[1])}">${esc((LOGCHK[c.kind]||[c.kind])[0])}</span></td>
+        <td style="white-space:nowrap">${logChkIn(e)} <span class="faint">${checkHm(Math.round(+e.block||0))}</span></td><td style="white-space:nowrap">${c.page?logChkIn(c.page):`<span class="faint">–</span>`}</td></tr>`; }).join("")}</tbody></table></div>
+      ${g.rows.length>6?`<button class="btn sm" style="margin-top:6px" onclick="S.logChkOpen=${open?"null":`'${esc(g.uid)}'`};draw()">${open?"Show fewer":`Show all ${num(g.rows.length)}`}</button>`:""}</div>`; }).join("");
+}
+function logChkText(rows){
+  const line=c=>{ const e=c.entry||{}, f=`${e.date} ${[e.no,(e.from||"?")+"–"+(e.to||"?")].filter(Boolean).join(" ")}`, t=`${e.out||"?"}–${e.in||"?"} UTC`, h=checkHm(Math.round(+e.block||0));
+    return "• "+f+": "+(c.kind==="page" ? `your logbook has ${t}, the airline's page has ${(c.page||{}).out}–${(c.page||{}).in} UTC` : c.kind==="twice" ? `it looks like this one is in twice (${t})`
+      : c.kind==="long" ? `${t} comes to ${h}, which is longer than any flight` : `the times ${t} and the hours ${h} do not fit together`); };
+  const n=rows.length;
+  return `Hi, our check of the logbooks found ${n===1?"one flight":n+" flights"} in yours that may be worth a look:\n\n${rows.slice(0,12).map(line).join("\n")}${n>12?`\n• and ${n-12} more`:""}\n\nWe have not changed anything: it is your record, and you may well be right. If one is wrong, open it in the Logbook and correct it there.`;
+}
+async function logChkWrite(uid){
+  const g=logChkGroups().find(x=>x.uid===uid); if(!g) return;
+  S.msgForm.p={title:"Your logbook: worth a look", body:logChkText(g.rows)}; await openPilot(uid);
+}
+async function logChkLeave(uid){
+  const g=logChkGroups().find(x=>x.uid===uid); if(!g) return; const p=checkWho(uid);
+  if(!confirm(`Leave ${p.pilot||"this pilot"}'s logbook as it is, and take ${g.rows.length===1?"this flight":"these "+g.rows.length+" flights"} off the list for good?`)) return;
+  if(DEMO){ S.logChk=S.logChk.filter(c=>c.user_id!==uid); draw(); return; }
+  try{ await rpc("admin_cr_log_mark",{p_user:uid,p_action:"left"}); }catch(e){ alert("That did not work: "+(e&&e.message||e)); }
+  S.logChk=await tryRpc("admin_cr_log_checks",{},[]) || []; draw();
 }
 function checkLogHtml(){
   const L=S.checkLog||[]; if(!L.length) return `<div class="empty">Nothing yet.</div>`;
@@ -2393,7 +2470,7 @@ function tabCount(k){
     if(k==="pilots") return gapTodo().length;
     if(k==="rosters") return (S.codes||[]).filter(c=>!c.named_type && !notACode(c.airline,c) && !(S.sugg||[]).some(s=>s.airline===c.airline&&s.code===c.code)).length + (S.sugg||[]).length + (S.hotels||[]).filter(h=>h.status==="pending").length;
     if(k==="requests") return (S.requests||[]).filter(r=>r.status==="new").length + (S.lbhelp||[]).filter(h=>h.status==="new").length;
-    if(k==="check") return checkGroups().length;
+    if(k==="check") return checkGroups().length + crewWait().length + logChkGroups().filter(g=>!g.rows.every(r=>r.told_at)).length;
     if(k==="logbook") return (S.logbooks||[]).filter(l=>lbState(l)[0]==="Import failed").length;
     if(k==="usage") return (S.errors||[]).filter(b=>+b.pilots>=2).length;
   }catch(e){}
@@ -2506,6 +2583,10 @@ function demoData(){
     app_tag:i<7?"R167":"R166", months:i===8||i===11?0:1+(i%4), log_entries:i===0?912:(i===3?140:(i===5?36:null)), errors_7d:i===3?2:(i===8?1:0)}));
   S.logbooks=[0,3,5].map(i=>{ const p=S.pilots[i]; return {id:p.id,pilot:p.pilot,airline:p.airline,rank:p.rank,app_tag:"R193",last_seen:p.last_seen,entries:p.log_entries,minutes:p.log_entries*415,backed_up:new Date(now-i*day-3600000).toISOString(),imports:i===3?2:1,last_import:new Date(now-30*day).toISOString(),import_format:["CrewLounge","","","mccPILOTLOG","","A spreadsheet"][i],import_rows:p.log_entries+4,import_added:p.log_entries,failed:0,last_failed:null,fail_reason:null,saved_30d:i===5?0:9,opened_30d:i===5?0:22,last_opened:new Date(now-(i===5?40:1)*day).toISOString(),setup_at:null,switched_on:i===3?true:null}; })
     .concat([{id:"p9",pilot:"Tom Brown",airline:"AJX",rank:"Second Officer",app_tag:"R193",entries:null,minutes:null,backed_up:null,imports:0,failed:2,last_failed:new Date(now-day).toISOString(),fail_reason:"no date column",saved_30d:0,opened_30d:3,last_opened:new Date(now-day).toISOString(),setup_at:null,switched_on:true}]);
+  S.crewChk=S.crewChk||[{user_id:"p7",airline:"AJX",state:"wait",how:null,at:null,flights:9,known:2,same_day:0,page:false,colleagues:5},{user_id:"p11",airline:"Example Air",state:"wait",how:null,at:null,flights:6,known:0,same_day:0,page:true,colleagues:0},
+    {user_id:"p8",airline:"Example Airways",state:"import",how:null,at:null,flights:0,known:0,same_day:0,page:false,colleagues:0},{user_id:"p5",airline:"AJX",state:"ok",how:"flights",at:new Date(now-2*day).toISOString(),flights:14,known:14,same_day:3,page:true,colleagues:5}];
+  S.logChk=S.logChk||[{user_id:"p3",entry_id:"a",kind:"page",told_at:null,entry:{date:"2026-11-08",no:"ND890",from:"SYD",to:"FRA",out:"01:51",in:"11:51",block:600},page:{date:"2026-11-08",out:"02:01",in:"11:47"}},
+    {user_id:"p3",entry_id:"b",kind:"hours",told_at:null,entry:{date:"2017-01-18",no:"ND935",from:"FRA",to:"CPT",out:"04:49",in:"05:44",block:289},page:null},{user_id:"p0",entry_id:"c",kind:"twice",told_at:new Date(now-day).toISOString(),entry:{date:"2026-12-08",no:"ND815",from:"FRA",to:"SIN",out:"09:25",in:"16:40",block:435},page:null}];
   { const D=(id,date,no,f,t,dep,arr)=>({id,type:"flight",date,no,from:f,to:t,dep,arr}); S.checkLog=S.checkLog||[]; S.checks=S.checks||[
     {user_id:"p4",month:"2026-11",duty_id:"a",kind:"airport",minutes:1880,duty:D("a","2026-11-18","ND805","IAI","BKK","09:51","17:11"),page:D("a","2026-11-18","ND805","FRA","BKK","18:51","02:11")},
     {user_id:"p4",month:"2026-11",duty_id:"b",kind:"clock",minutes:410,duty:D("b","2026-11-16","ND842","SIN","FRA","02:42","09:32"),page:D("b","2026-11-16","ND842","SIN","FRA","11:42","18:32")},
