@@ -471,7 +471,7 @@ async function load(){
     S.hid={}; ((await tryRpc("admin_cr_hidden_days",{},null))||[]).forEach(h=>{ if(h && h.user_id && (h.days||[]).length) S.hid[h.user_id]=h.days; }); S.hidOk=!S.missing.has("admin_cr_hidden_days");
     S.sugg=await tryRpc("admin_code_suggestions",{},[]) || [];
     S.hotels=await tryRpc("admin_hotels",{},[]) || [];
-    S.msgs=await tryRpc("admin_messages_list",{},[]) || [];
+    S.msgs=await tryRpc("admin_messages_list",{},[]) || []; S.msgsAt=Date.now();
     S.auto=await tryRpc("admin_auto_list",{},[]) || [];
     S.gaps=await tryRpc("admin_profile_gaps",{},[]) || [];
     S.mailq=await tryRpc("admin_cr_mail",{},null) || {rows:[],enabled:null};
@@ -1814,8 +1814,13 @@ function lbFactHtml(f){
   return `<span class="tag ${w[0]}">${esc(w[1])}</span><br><span class="faint">${+f.file_n?`File: ${num(+f.file_n)} flights, ${lbHm(f.file_min)}`:"File: total not readable here"}<br>Their logbook, from files: ${num(+f.book_n||0)}, ${lbHm(f.book_min)}${f.days?`<br>Differs on ${esc(f.days)}`:""}</span>`;
 }
 /* still open: new, or told by itself that we have it while the file is not in yet */
-function lbOpen(h){ const f=lbFact(h.id); return h.status==="new" || (h.status==="working" && !!f && f.answered_by==="auto" && f.kind==="waiting"); }
-function lbAnswered(h){ const f=lbFact(h.id); return !!(f && f.answered_at); }
+function lbOpen(h){ const f=lbFact(h.id); return h.status==="new" || (h.status!=="closed" && lbTakenBack(h)) || (h.status==="working" && !!f && f.answered_by==="auto" && f.kind==="waiting"); }
+/* An answer deleted under Messages is not an answer any more (22 Dec 2026: Requests went on
+   showing the old words as sent, and the pilot had nothing). The new words are put in the box. */
+function lbTakenBack(h){ const f=lbFact(h.id); if(!f || !f.answered_at || S.missing.has("admin_messages_list") || !S.msgsAt) return false;
+  const t=new Date(f.answered_at).getTime(), L=S.msgs||[]; if(L.length>=200 && t<Math.min(...L.map(m=>new Date(m.created_at).getTime()))) return false;   // older than the list goes
+  return !L.some(m=>m.to_user===h.user_id && m.title==="Your logbook file" && Math.abs(new Date(m.created_at).getTime()-t)<120000); }
+function lbAnswered(h){ const f=lbFact(h.id); return !!(f && f.answered_at) && !lbTakenBack(h); }
 function lbAutoWhen(h){
   const a=(S.lbf||{}).auto; if(!a || !a.enabled || h.status!=="new" || lbAnswered(h)) return "";
   const left=new Date(h.created_at).getTime()+a.hours*3600000-Date.now();
@@ -1856,7 +1861,7 @@ function lbhelpHtml(){
       <td class="muted">${esc(h.reason||"")}${lbFact(h.id)?`<div style="margin-top:8px">${lbFactHtml(lbFact(h.id))}</div>`:""}</td><td class="num muted">${ago(h.created_at)}</td>
       <td style="min-width:320px"><div class="row-form"><select id="lbS_${esc(h.id)}" aria-label="Status">${Object.keys(LBH_WORD).map(k=>`<option value="${k}"${h.status===k?" selected":""}>${LBH_WORD[k]}</option>`).join("")}</select></div>
         ${lbFact(h.id)?`<div class="row-form"><textarea id="lbR_${esc(h.id)}" style="min-height:150px" aria-label="Answer to ${esc(h.pilot)}">${esc(lbAnswered(h) ? (h.reply||"") : lbFact(h.id).text)}</textarea></div>
-        <div class="faint" style="font-size:12px;margin-top:4px">${lbAnswered(h) ? `${lbFact(h.id).answered_by==="auto"?"Sent by itself":"Sent by you"} ${ago(lbFact(h.id).answered_at)}` : esc(lbAutoWhen(h))}</div>
+        <div class="faint" style="font-size:12px;margin-top:4px">${lbAnswered(h) ? `${lbFact(h.id).answered_by==="auto"?"Sent by itself":"Sent by you"} ${ago(lbFact(h.id).answered_at)}` : lbTakenBack(h) ? "The answer sent before was deleted, so the pilot has none. This is the new one, ready to send." : esc(lbAutoWhen(h))}</div>
         <div class="row-form"><button class="btn sm primary" onclick="lbSend('${esc(h.id)}')">${lbAnswered(h)?"Send again":"Send this answer"}</button><button class="btn sm" onclick="saveLbh('${esc(h.id)}')">Save the status only</button>`
         : `<div class="row-form"><textarea id="lbR_${esc(h.id)}" placeholder="Reply — the pilot reads this in their logbook">${esc(h.reply||"")}</textarea></div>
         <div class="row-form"><button class="btn sm primary" onclick="saveLbh('${esc(h.id)}')">Save</button>`}
