@@ -1905,34 +1905,15 @@ function rosterBlockHtml(P){
       has("import_empty")&&"an import read nothing", has("flights_sent")&&"has flights on their phone", has("roster_sample_picked")&&"picked a file to send us",
       has("airline_request")&&"asked for their airline", srcSaid(ev)&&("said their roster comes as "+SRC_SAID[srcSaid(ev)])].filter(Boolean);
     const i=P.info||{}, first=String(i.pilot||"").split(" ")[0]||"there";
-    /* Upbeat, short, and the two things that get an airline built. Written for
-       the pilot whose airline the app can't read yet; nothing here asks for a
-       password, and it says so. */
-    const al=(i.airline&&i.airline!=="?") ? String(i.airline) : "", alName=al||"your airline";
-    const body=`Hi ${first},
-
-Welcome aboard RosterView, and thanks for signing up! \u2708\ufe0f
-
-I noticed your roster hasn't made it into the app yet${al?` \u2014 ${al} isn't one RosterView can read on its own yet, and I'd love to change that`:""}.
-
-All I need from you is two things:
-
-  1. The web address where you check your roster (just the address \u2014 I'll never need your login or password)
-  2. A screenshot or PDF of one month of your roster
-
-Simply reply to this email with them, or tap "Send my roster" in the app. Feel free to cover up anything you'd rather not share.
-
-As soon as I have it, I'll teach RosterView to read ${alName}. Then you and every colleague at ${alName} can bring your roster in with one tap \u2014 see your month at a glance, who you're flying with, and have it all in your calendar.
-
-Looking forward to getting you set up!
-
-Best wishes,
-RosterView`;
-    const mail=i.email ? `mailto:${encodeURIComponent(i.email)}?subject=${encodeURIComponent("Let\u2019s get your roster into RosterView \u2708\ufe0f")}&body=${encodeURIComponent(body)}` : "";
+    /* In the app first, by email second (Alen, 21 Dec 2026: "I dont want to spam people with
+       emails"). The app's message carries its own button to choose the picture (v232). It is
+       only seen by somebody who opens the app again, so the line says when they last did. */
+    const seen=i.online_seen||i.last_seen, quiet=seen && sinceDays(seen)>14;
     return `<h2 style="font-size:13px;margin:6px 0 6px">Roster</h2><div class="empty" style="margin-bottom:10px">No roster on the server yet.${
       tried.length?`<br><span style="font-size:12.5px">So far they ${esc(tried.join(", "))}. The timeline below has the detail.</span>`:""}</div>
-      ${mail?`<div class="row-form" style="margin-bottom:14px"><button class="btn sm primary" onclick="openMail()">Email them for a roster screenshot</button>
-        <span class="faint" style="font-size:12px">Opens the welcome email, with pictures; nothing is sent until you press Send.</span></div>`:""}`;
+      <div class="row-form" style="margin-bottom:4px"><button class="btn sm primary" onclick="askInApp()">Ask for a screenshot in the app</button>
+        ${i.email?`<button class="btn sm" onclick="openMail()">By email instead</button>`:""}</div>
+      <div class="faint" style="font-size:12px;margin-bottom:14px">${seen?`Last opened the app ${ago(seen)}. `:""}${quiet?"They only see a message if they open it again, so one email is the surer way.":"They see it the next time they open it. The message is written for you; nothing goes until you press Send."}</div>`;
   }
   const mo=months[P.mi||0], duties=Array.isArray(mo.data)?mo.data:[];
   /* EVERY CODE THE APP HAD NO NAME FOR, across all their months, at the top
@@ -2183,16 +2164,20 @@ function mailMsgText(kind, i, o){
   const hi=fn?`Hi ${fn}, `:"Hi, ";
   const own=MAIL_READS.has(String(i.airline||"").toUpperCase());
   const T={
+    shot:own ? ["Your roster isn't in yet", hi+"your roster isn't in RosterView yet. It takes about a minute: tap Import and follow the steps. If something stops you, reply here and tell us what you see."]
+             : ["Your roster is one screenshot away", hi+"your roster isn't in RosterView yet. One screenshot of your month is enough: tap Import, choose it, check it, and you're done. If something looks wrong, reply here and tell us what."],
     retry:["Sorry your roster didn't come in",
       hi+"we saw your roster didn't come in when you tried. That was on our side, and it's fixed now. Could you try once more? "
       +(own?"Tap Import, open your roster page, sign in as usual and tap Import this roster."
            :"Take a screenshot of your month, tap Import and choose it, then tap Looks right, bring it in. If a code isn't right, reply here with the code and what it means.")
       +(cc?" Once it's in, your 2026 Wrapped is waiting in Profile › Your year Wrapped.":" Once it's in, turn the Logbook on in Profile for your 2026 Wrapped.")],
-    help:["Need a hand with your roster?", hi+"your roster isn't in yet. Tap Import to start, and if you get stuck, reply here with a screenshot of what you see."],
-    founder:[`RosterView for ${al}`, hi+`RosterView can't read ${al} rosters yet. Send us one month (a screenshot or PDF) in Profile › Get my airline working, and it's yours free for life.`],
+    help:["Need a hand with your roster?", hi+"your roster isn't in yet. Tap Import to start, and if you get stuck, reply here and tell us what you see."],
+    founder:[`RosterView for ${al}`, hi+`you're one of the first from ${al}. Bring in one month of your roster (a screenshot or PDF): tap Import and choose it. Then send us the same file in Profile › Get my airline working, so we can teach the app ${al} properly, and RosterView is yours free for life.`],
     welcome:["Welcome to RosterView", hi+"great to have your roster in. A code the app doesn't know, a time that looks wrong, or an idea: just reply here."]};
   return T[kind]||T.welcome;
 }
+function askInApp(){ const P=S.pilot; if(!P||!P.info) return;
+  S.mail={kind:"shot", o:{first:mailFirst(P.info), al:airlinePretty(P.info.airline), role:mailRoleFor(P)}}; mailToMsg(); }
 function mailToMsg(){
   const P=S.pilot, M=S.mail; if(!P||!M) return;
   const [title, body]=mailMsgText(M.kind, P.info||{}, M.o||{});
