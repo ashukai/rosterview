@@ -2021,7 +2021,7 @@ async function setPilotLogbook(id, on){
 /* Which SQL part makes each missing piece (Alen, 14 Dec 2026: the banner said part
    57 for everything while the missing function was part 66's). Made from
    rosterview-app/sql: the newest part that defines each function. */
-const SQL_PART_OF={"admin_airline_request_set": 37, "admin_airline_requests": 37, "admin_airlines": 18, "admin_cr_mail": 81, "admin_cr_mail_set": 81, "admin_cr_mail_test": 81, "admin_cr_logfiles": 80, "admin_cr_logfile_send": 80, "admin_cr_logfile_auto": 80, "admin_auto_list": 49, "admin_auto_set": 49, "admin_code_delete": 39, "admin_code_set": 39, "admin_code_suggestion_set": 43, "admin_code_suggestions": 43, "admin_codes_seen": 46, "admin_cr_codes": 39, "admin_cr_daily": 58, "admin_cr_departed": 51, "admin_cr_errors": 58, "admin_cr_events": 58, "admin_cr_family": 58, "admin_cr_funnel": 58, "admin_cr_imports": 39, "admin_cr_logbooks": 58, "admin_cr_online": 58, "admin_cr_pilot": 38, "admin_cr_pilots": 38, "admin_cr_screens": 58, "admin_cr_slow": 58, "admin_cr_summary": 58, "admin_delete_pilot": 51, "admin_founders": 65, "admin_hotel_decide": 46, "admin_hotel_delete": 46, "admin_hotels": 46, "admin_logbook_deliver": 64, "admin_logbook_deliveries": 64, "admin_logbook_help": 40, "admin_logbook_help_set": 40, "admin_logbook_turned_on": 66, "admin_logbook_summary": 67, "admin_message_delete": 48, "admin_message_send": 48, "admin_messages_list": 49, "admin_pages_for": 23, "admin_pilot_flag_set": 63, "admin_pilot_flags": 42, "admin_profile_gaps": 50, "admin_profile_nudge": 50, "admin_report": 25, "admin_roster": 23, "admin_set_airline": 27, "hotel_share": 46, "is_admin": 18};
+const SQL_PART_OF={"admin_ai_files": 84, "admin_ai_file": 84, "admin_airline_request_set": 37, "admin_airline_requests": 37, "admin_airlines": 18, "admin_cr_mail": 81, "admin_cr_mail_set": 81, "admin_cr_mail_test": 81, "admin_cr_logfiles": 80, "admin_cr_logfile_send": 80, "admin_cr_logfile_auto": 80, "admin_auto_list": 49, "admin_auto_set": 49, "admin_code_delete": 39, "admin_code_set": 39, "admin_code_suggestion_set": 43, "admin_code_suggestions": 43, "admin_codes_seen": 46, "admin_cr_codes": 39, "admin_cr_daily": 58, "admin_cr_departed": 51, "admin_cr_errors": 58, "admin_cr_events": 58, "admin_cr_family": 58, "admin_cr_funnel": 58, "admin_cr_imports": 39, "admin_cr_logbooks": 58, "admin_cr_online": 58, "admin_cr_pilot": 38, "admin_cr_pilots": 38, "admin_cr_screens": 58, "admin_cr_slow": 58, "admin_cr_summary": 58, "admin_delete_pilot": 51, "admin_founders": 65, "admin_hotel_decide": 46, "admin_hotel_delete": 46, "admin_hotels": 46, "admin_logbook_deliver": 64, "admin_logbook_deliveries": 64, "admin_logbook_help": 40, "admin_logbook_help_set": 40, "admin_logbook_turned_on": 66, "admin_logbook_summary": 67, "admin_message_delete": 48, "admin_message_send": 48, "admin_messages_list": 49, "admin_pages_for": 23, "admin_pilot_flag_set": 63, "admin_pilot_flags": 42, "admin_profile_gaps": 50, "admin_profile_nudge": 50, "admin_report": 25, "admin_roster": 23, "admin_set_airline": 27, "hotel_share": 46, "is_admin": 18};
 function sqlPartsNeeded(){
   const miss=[...(S.missing||[])], parts=[...new Set(miss.map(f=>SQL_PART_OF[f]).filter(Boolean))].sort((a,b)=>a-b);
   const other=miss.filter(f=>!SQL_PART_OF[f]);
@@ -2172,13 +2172,21 @@ function rosterBlockHtml(P){
   const flights=duties.filter(e=>e.type==="flight").length, offs=duties.filter(e=>e.type==="off").length;
   const page=pageFor(P, mo.month), rep=page && (P.rep||{})[page.id];
   if(page && !rep) loadPage(P, page);
+  /* The file the AI read for this month, kept 30 days (SQL part 84). Shown in place of the airline's
+     page whenever days of this month came from an AI reading. */
+  if(P.aif===undefined) loadAiFiles(P);
+  const aiDays=duties.filter(e=>e && e.src==="ai" && String(e.date||"").slice(0,7)===mo.month).length;
+  const af=aiDays ? aiFileFor(P, mo.month) : null, afd=af && (P.aiData||{})[af.id];
+  if(af && !afd) loadAiFile(P, af);
   const cell=d=>{ const it=byDay[d]||[]; const e=it.find(x=>x.type==="flight")||it[0];
     const t=e ? (e.type==="layover"?"flight":e.type) : "";
     const txt=e ? (e.type==="flight" ? (e.to||e.no||"") : (e.code||"")) : "";
     return `<div class="rc${e?"":" blank"}" style="${e?`background:${TYPE_COLOR[t]||"var(--fill)"};color:${t==="unknown"||!TYPE_COLOR[t]?"var(--ink)":"#fff"}`:""}" title="${esc(it.map(x=>(x.code||x.no||x.type)+(x.label?" · "+x.label:"")).join(" / "))}">
       <i>${d}</i><b>${esc(String(txt).slice(0,5))}</b></div>`; };
   const D=daysListHtml(duties.filter(e=>String(e.date||"").slice(0,7)===mo.month), mo.month, (P.info||{}).airline);
-  const left = !page ? `<div class="empty">No page kept for this month.<br><span style="font-size:12.5px">Imported another way (pasted, a file or by hand), or before pages were kept.</span></div>`
+  const leftAi = !af ? "" : !afd || afd.loading ? `<div class="empty">Loading the file…</div>` : afd.err ? `<div class="empty">${esc(afd.err)}</div>`
+    : /^image\//.test(afd.mime) ? `<img src="${esc(afd.url)}" alt="The file the AI read">` : `<iframe title="The file the AI read" src="${esc(afd.url)}"></iframe>`;
+  const left = af ? leftAi : !page ? `<div class="empty">No page kept for this month.<br><span style="font-size:12.5px">Imported another way (pasted, a file or by hand), or before pages were kept.</span></div>`
     : !rep || rep.loading ? `<div class="empty">Loading their page…</div>`
     : rep.err ? `<div class="empty">${esc(rep.err)}</div>`
     : rep.image ? `<img src="${esc(rep.image)}" alt="The roster page as their airline showed it">`
@@ -2192,9 +2200,12 @@ function rosterBlockHtml(P){
       ${unknown.length?`<span class="tag bad">${num(unknown.length)} unknown: ${esc(unknown.join(", "))}</span>`:""}
       ${D.blank?`<span class="tag warn">${num(D.blank)} empty</span>`:`<span class="tag good">every day read</span>`}</div>
     <div class="cmp">
-      <div class="cmpc"><div class="cmpt">Their airline's page${page&&page.at?` <span class="faint">· captured ${ago(page.at)}</span>`:""}
+      <div class="cmpc">${af ? `<div class="cmpt">The file the AI read <span class="faint">· ${esc(af.mime==="application/pdf"?"PDF":"picture")}${af.name?" "+esc(af.name):""} · ${ago(af.at)}</span>
+          ${afd && afd.url ? `<a class="btn sm" href="${esc(afd.url)}" target="_blank" rel="noopener">Open large</a>` : ""}</div>
+          <div class="faint" style="font-size:12px;padding:8px 12px 0">Kept 30 days, only you see it. ${aiDays} of this month's days came from it.</div>`
+        : `<div class="cmpt">Their airline's page${page&&page.at?` <span class="faint">· captured ${ago(page.at)}</span>`:""}
           ${page?`<button class="btn sm" onclick="openImport(${+page.id},'${esc(P.id)}','${esc(mo.month)}')">Open large</button>`:""}</div>
-        ${pageWarn(page, rep, mo, duties)}<div class="cmpb">${left}</div></div>
+        ${pageWarn(page, rep, mo, duties)}`}<div class="cmpb">${left}</div></div>
       <div class="cmpc"><div class="cmpt">What RosterView imported</div>
         <div class="cmpb"><div class="rcal">${["M","T","W","T","F","S","S"].map(x=>`<span class="rh">${x}</span>`).join("")}${"<span></span>".repeat(first)}${[...Array(days)].map((_,i)=>cell(i+1)).join("")}</div>
           <div style="margin-top:12px">${D.html}</div></div></div>
@@ -2210,11 +2221,33 @@ function pageWarn(page, rep, mo, duties){
   if(ds.length){ const inM=new Set(ds.filter(d=>d.slice(0,7)===mo.month)).size, days=new Date(+mo.month.slice(0,4), +mo.month.slice(5,7), 0).getDate();
     if(inM < days/2) out.push(`This page covers ${fmt(ds[0])} – ${fmt(ds[ds.length-1])}: only ${inM} of its days ${inM===1?"is":"are"} in this month. It is not this month's page.`); }
   const ai=(duties||[]).filter(e=>e && e.src==="ai" && String(e.date||"").slice(0,7)===mo.month).length;
-  if(ai) out.push(`${ai} of this month's days were read by AI from a picture or PDF${mo.updated_at?" ("+ago(mo.updated_at)+")":""}. That file is not kept, so this page is not what they were read from.`);
+  if(ai) out.push(`${ai} of this month's days were read by AI from a picture or PDF${mo.updated_at?" ("+ago(mo.updated_at)+")":""}. ${(S.pilot&&S.pilot.aif||[]).length?"":"Its file is not kept (files are kept from R238 on), so this page is not what they were read from."}`);
   else if(mo.updated_at && page.at && new Date(mo.updated_at)-new Date(page.at) > 86400000) out.push(`This page is older than the import (${ago(mo.updated_at)}).`);
   return out.length ? `<div class="tag warn" style="display:block;white-space:normal;margin:0 0 8px;line-height:1.4">${out.map(esc).join("<br>")}</div>` : "";
 }
 function pageFor(P, month){ return (P.pages||[]).filter(pg=>pg.month===month).sort((a,b)=>String(b.at||"").localeCompare(String(a.at||"")))[0]||null; }
+async function loadAiFiles(P){
+  P.aif=null; await Promise.resolve();
+  try{ P.aif = DEMO ? (DEMO_AI_FILES[P.id]||[]) : (await tryRpc("admin_ai_files",{p_user:P.id},[])||[]); }catch(e){ P.aif=[]; }
+  if(S.pilot===P) drawSide();
+}
+function aiFileFor(P, month){
+  const end=month+"-31";
+  return (P.aif||[]).filter(f=>f && f.first_day && String(f.first_day).slice(0,10)<=end && String(f.last_day||f.first_day).slice(0,10)>=month+"-01")
+    .sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0]||null;
+}
+async function loadAiFile(P, f){
+  P.aiData=P.aiData||{}; if(P.aiData[f.id]) return;
+  P.aiData[f.id]={loading:true}; await Promise.resolve();
+  try{
+    const r = DEMO ? {mime:f.mime, data:DEMO_AI_DATA} : ((await rpc("admin_ai_file",{p_id:f.id}))||[])[0];
+    if(!r || !r.data) P.aiData[f.id]={err:"That file is no longer kept (30 days)."};
+    else { const ok=/^(application\/pdf|image\/(jpeg|png|webp|gif|heic))$/.test(r.mime) ? r.mime : "application/octet-stream";
+      const bin=atob(r.data), u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
+      P.aiData[f.id]={mime:ok, url:URL.createObjectURL(new Blob([u8],{type:ok}))}; }
+  }catch(e){ P.aiData[f.id]={err:e.message}; }
+  if(S.pilot===P) drawSide();
+}
 async function loadPage(P, page){
   P.rep=P.rep||{}; if(P.rep[page.id]) return;
   P.rep[page.id]={loading:true};
@@ -2528,7 +2561,9 @@ function drawSide(){
         <button class="btn sm${(P.flags||{}).founder?" primary":""}" onclick="toggleFounder('${esc(P.id)}')" title="Free for life once Pro exists">${(P.flags||{}).founder?"★ Founder pilot · free for life":"☆ Make founder"}</button>
         <span class="faint" style="font-size:12px">${(m=>m?`Copied for them ${ago(m.at)}`:(i.email?"Asks how you can help, shows what's coming in 1.0.6":"No email on this account"))(mailSent(P.id))}</span></div>${crewLineHtml(P.id)}`);
   const mo=(P.months||[])[P.mi||0], pg=mo&&pageFor(P,mo.month), rp=pg&&(P.rep||{})[pg.id];
-  const key=[P.id, P.mi||0, (P.months||[]).length, mo?mo.updated_at||"":"", pg?pg.id:"", rp?(rp.loading?"l":rp.err?"e":"y"):"n", (P.events||[]).length].join("|");
+  const key=[P.id, P.mi||0, (P.months||[]).length, mo?mo.updated_at||"":"", pg?pg.id:"", rp?(rp.loading?"l":rp.err?"e":"y"):"n", (P.events||[]).length,
+    P.aif==null?"-":P.aif.map(f=>f.id).join(","), Object.keys(P.aiData||{}).map(k=>k+":"+(P.aiData[k].url?"y":P.aiData[k].err?"e":"l")).join(","),
+    mo&&Array.isArray(mo.data)?mo.data.filter(e=>e&&e.src==="ai").length:0].join("|");
   const r=$("#pRoster");
   if(r && r.dataset.key!==key){ r.innerHTML=rosterBlockHtml(P); r.dataset.key=key; }
   set("pRest", `<div class="prest">
@@ -2677,6 +2712,7 @@ if(/[?&]theme=(dark|light)/.test(location.search)) document.documentElement.setA
    anything in it. Nobody here is real.
    ========================================================================= */
 let DEMO_PILOT=()=>({}), DEMO_REPORT=()=>null;
+let DEMO_AI_FILES={}, DEMO_AI_DATA="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 function demoData(){
   let seed=7; const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647);
   const now=Date.now(), min=60000, day=86400000;
