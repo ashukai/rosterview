@@ -2194,13 +2194,26 @@ function rosterBlockHtml(P){
     <div class="cmp">
       <div class="cmpc"><div class="cmpt">Their airline's page${page&&page.at?` <span class="faint">· captured ${ago(page.at)}</span>`:""}
           ${page?`<button class="btn sm" onclick="openImport(${+page.id},'${esc(P.id)}','${esc(mo.month)}')">Open large</button>`:""}</div>
-        <div class="cmpb">${left}</div></div>
+        ${pageWarn(page, rep, mo, duties)}<div class="cmpb">${left}</div></div>
       <div class="cmpc"><div class="cmpt">What RosterView imported</div>
         <div class="cmpb"><div class="rcal">${["M","T","W","T","F","S","S"].map(x=>`<span class="rh">${x}</span>`).join("")}${"<span></span>".repeat(first)}${[...Array(days)].map((_,i)=>cell(i+1)).join("")}</div>
           <div style="margin-top:12px">${D.html}</div></div></div>
     </div>`;
 }
 /* The page kept for a month, newest first, and fetched once per pilot. */
+/* 22 Dec 2026: a page dated 01/31 (31 Jan, then February) sat beside January and read as January's
+   original, while January itself had come from a PDF the AI read later. Say both plainly. */
+function pageWarn(page, rep, mo, duties){
+  if(!page) return "";
+  const out=[], fmt=d=>new Date(d+"T00:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"});
+  const ds=(rep && Array.isArray(rep.parsed) ? rep.parsed : []).map(x=>String(x&&x.date||"")).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)).sort();
+  if(ds.length){ const inM=new Set(ds.filter(d=>d.slice(0,7)===mo.month)).size, days=new Date(+mo.month.slice(0,4), +mo.month.slice(5,7), 0).getDate();
+    if(inM < days/2) out.push(`This page covers ${fmt(ds[0])} – ${fmt(ds[ds.length-1])}: only ${inM} of its days ${inM===1?"is":"are"} in this month. It is not this month's page.`); }
+  const ai=(duties||[]).filter(e=>e && e.src==="ai" && String(e.date||"").slice(0,7)===mo.month).length;
+  if(ai) out.push(`${ai} of this month's days were read by AI from a picture or PDF${mo.updated_at?" ("+ago(mo.updated_at)+")":""}. That file is not kept, so this page is not what they were read from.`);
+  else if(mo.updated_at && page.at && new Date(mo.updated_at)-new Date(page.at) > 86400000) out.push(`This page is older than the import (${ago(mo.updated_at)}).`);
+  return out.length ? `<div class="tag warn" style="display:block;white-space:normal;margin:0 0 8px;line-height:1.4">${out.map(esc).join("<br>")}</div>` : "";
+}
 function pageFor(P, month){ return (P.pages||[]).filter(pg=>pg.month===month).sort((a,b)=>String(b.at||"").localeCompare(String(a.at||"")))[0]||null; }
 async function loadPage(P, page){
   P.rep=P.rep||{}; if(P.rep[page.id]) return;
