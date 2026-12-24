@@ -2422,6 +2422,9 @@ function airlinePretty(a){
   if(/^[A-Z0-9]{2,5}$/.test(a)) return a;                 // any other code stays a code (LATAM, MEX); fix it in the box
   return a.toLowerCase().replace(/[-_]+/g," ").replace(/\b[a-z]/g,c=>c.toUpperCase());
 }
+/* Airlines whose reading was put right, and the version that does it on the phone by itself (Alen, 24 Dec 2026:
+   "you forgot to put that we fixed his roster already he just needs to update"). Only versions sent to everyone. */
+const FIXED_IN={"AIRLINK":"R240", "LOT-POLISH-AIRLINES":"R240"};
 /* A roster that is in but can't be right: a tenth of a month's flights without an airport, or flights that
    don't start where the one before ended (a year piled into two months). Checked on every real roster,
    24 Dec 2026: the worst month of a healthy one breaks at 53%, the piled year at 75 and 76%. Then the email that says so is picked. */
@@ -2433,12 +2436,12 @@ function rosterOdd(P){ return (P&&P.months||[]).some(mo=>{ const f=(Array.isArra
   return pairs>=12 && br*100>=pairs*65; }); }
 function mailKindFor(P){
   const i=P.info||{};
-  if(rosterOdd(P)) return "working";
+  if(rosterOdd(P)) return FIXED_IN[String(i.airline||"").toUpperCase()] ? "fixed" : "working";
   if(+i.months>0 || (P.months||[]).length) return "welcome";
   if(mailTried(P)) return "retry";
   return MAIL_READS.has(String(i.airline||"").toUpperCase()) ? "help" : "founder";
 }
-const MAIL_KINDS=[["founder","Founder pilot"],["working","Founder pilot, roster being put right"],["help","Help with the roster"],["retry","Welcome, sorry: try again"],["welcome","Welcome, roster in"]];
+const MAIL_KINDS=[["founder","Founder pilot"],["fixed","Founder pilot, roster fixed: just update"],["working","Founder pilot, roster being put right"],["help","Help with the roster"],["retry","Welcome, sorry: try again"],["welcome","Welcome, roster in"]];
 /* TRIED, DIDN'T WORK (Alen, 21 Dec 2026, after David's import was lost: "make this email in
    control panel for people who dont have roster in. so there should be welcome, and this email
    inside"). Picked by itself for someone with no roster who has tried to import. */
@@ -2488,12 +2491,19 @@ function mailParts(kind, i, o){
       ${p(`To start, three quick questions:`)}${ask}
       ${p(cc ? `Once it reads, everyone at ${AL}, cabin crew and pilots, can bring their roster in too: the month in colour, every trip and layover in detail, and family seeing when you land.`
              : `Once it reads, every ${AL} pilot can bring their roster in too: the month in colour, every trip in detail, and family seeing when you land.`)}`;
-  } else if(kind==="working"){
+  } else if(kind==="working" || kind==="fixed"){
+    const fx=kind==="fixed", gaps=fx && rosterOdd(S.pilot) && !((S.pilot||{}).months||[]).some(mo=>(Array.isArray(mo.data)?mo.data:[]).some(e=>e&&e.type==="flight"&&(!e.from||!e.to)));   // a year piled up: days off were lost
     /* Their roster went in, and our reader got it wrong (24 Dec 2026, two airlines in one day) */
-    subject=`Your ${al||"airline"} roster in RosterView: we're working on it`;
-    pre=`Your roster didn't come in right. That's on our side, and we're putting it right.`;
+    subject=fx?`Your ${al||"airline"} roster is fixed: just update RosterView`:`Your ${al||"airline"} roster in RosterView: we're working on it`;
+    pre=fx?`Open the app, tap Update now, and your roster is put right by itself.`:`Your roster didn't come in right. That's on our side, and we're putting it right.`;
     body=`${p(`Hi ${first},`)}${p(`Thank you for signing up, and for bringing your roster in. RosterView is made by ${cc?"crew, for crew like you":"pilots, for crews like yours"}.`)}
-      ${p(`You're the first from ${AL}, and we saw that your roster didn't come in right. That's our mistake, not yours. We're working on it now. You don't need to import anything again: when the next update reaches your phone, your roster is put right by itself.`)}
+      ${fx?p(`You're the first from ${AL}, and we saw that your roster didn't come in right. That was our mistake, not yours, and <b>it's fixed now</b>. All that's left is the update:`)+`
+      <table role="presentation" width="100%" style="border-collapse:collapse;margin:0 0 6px">
+        ${step(1,`Open RosterView with internet on and leave it open for a moment.`)}
+        ${step(2,`A card comes up at the top: <b>A new version is ready</b>. Tap <b>Update now</b>.`)}
+        ${step(3,`A few seconds later your roster is put right by itself. You don't need to import anything again.`)}</table>`
+        +(gaps?p(`Some days off and standbys may still be empty. We'd need your roster file to get those right.`):"")
+      :p(`You're the first from ${AL}, and we saw that your roster didn't come in right. That's our mistake, not yours. We're working on it now. You don't need to import anything again: when the next update reaches your phone, your roster is put right by itself.`)}
       ${p(`Two things would help us a lot:`)}
       <table role="presentation" width="100%" style="border-collapse:collapse;margin:0 0 6px">
         ${step(1,`<b>Do you have a list of your duty codes?</b> A PDF, or a page that says what each code means. Until then the app shows every code just as your roster prints it.`)}
@@ -2566,7 +2576,7 @@ function mailParts(kind, i, o){
   <table role="presentation" style="border-collapse:collapse;margin:0 0 26px"><tr><td width="38"><img src="${MAIL_IMG}icon.png" width="28" height="28" alt="" style="display:block;border-radius:7px;width:28px;height:28px"></td>
     <td style="${F}font-size:15px;font-weight:600;color:#0b1a2a">RosterView</td></tr></table>
   ${body}
-  ${kind==="working"?"":soon}
+  ${kind==="working"||kind==="fixed"?"":soon}
   ${p(`Thanks again, and have a good trip.`,"margin-top:16px")}
   ${p(`The RosterView team`)}
 </td></tr></table></td></tr></table>`;
@@ -2607,10 +2617,12 @@ function drawMail(){
         <h2 style="font-size:13px;margin:0 0 6px">Subject</h2><div id="mSubj" style="font-size:13px;margin-bottom:14px">${esc(m.subject)}</div>
         <h2 style="font-size:13px;margin:0 0 6px">To</h2><div style="font-size:13px;margin-bottom:16px">${esc(i.email||"(no email on the account)")}</div>
         <button class="btn primary" style="width:100%" onclick="copyMail()"${i.email?"":" disabled"}>Copy email and open a new message</button>
-        <button class="btn" style="width:100%;margin-top:8px" onclick="mailToMsg()">Send as a message in the app instead</button>
+        <div class="faint" style="font-size:12px;margin:10px 0 6px">Another mail app opens? On the iPhone: Settings › Apps › Default Apps › Email › Zoho Mail. Or copy the parts and paste them there:</div>
+        <div style="display:flex;gap:6px">${[["to","Address"],["subject","Subject"],["body","Email"]].map(([k,l])=>`<button class="btn sm" style="flex:1" onclick="copyPart('${k}',this)"${i.email||k!=="to"?"":" disabled"}>${l}</button>`).join("")}</div>
+        <button class="btn" style="width:100%;margin-top:12px" onclick="mailToMsg()">Send as a message in the app instead</button>
         <div class="faint" style="font-size:12px;margin:8px 0 16px;line-height:1.5">A new message opens in your mail app with their address and the subject. Send it from <b>info@rosterview.com</b>, so replies come back there. Click in the message, press <b>⌘V</b> (on the phone: hold a finger in the text, then <b>Paste</b>), read it, then press Send yourself. Nothing is sent from here.</div>
         <div id="mailOk" class="muted" style="font-size:12.5px;margin-bottom:16px">${was?`You copied a "${esc(mailKindName(was.kind, was.role||"pilot"))}" email for them on ${esc(new Date(was.at).toLocaleDateString(undefined,{day:"numeric",month:"short"}))}.`:""}</div>
-        ${M.kind==="founder"||M.kind==="working"?`<h2 style="font-size:13px;margin:0 0 6px">${M.o.role==="cabin"?"Founding crew member":"Founder pilot"}</h2><div class="row-form"><span class="muted" style="flex:1;font-size:12.5px">${founder?"Marked as a founder: free for life, when Pro comes.":"Mark them once they say yes, so Pro never charges them."}</span>
+        ${M.kind==="founder"||M.kind==="working"||M.kind==="fixed"?`<h2 style="font-size:13px;margin:0 0 6px">${M.o.role==="cabin"?"Founding crew member":"Founder pilot"}</h2><div class="row-form"><span class="muted" style="flex:1;font-size:12.5px">${founder?"Marked as a founder: free for life, when Pro comes.":"Mark them once they say yes, so Pro never charges them."}</span>
           <button class="btn sm${founder?"":" primary"}" onclick="setFounder('${esc(P.id)}', ${!founder})">${founder?"Unmark":"Mark founder"}</button></div>`:""}
       </div></div></div></div>`;
 }
@@ -2630,6 +2642,7 @@ function mailMsgText(kind, i, o){
       +(cc?" Once it's in, your 2026 Wrapped is waiting in Profile › Your year Wrapped.":" Once it's in, turn the Logbook on in Profile for your 2026 Wrapped.")],
     help:["Need a hand with your roster?", hi+"your roster isn't in yet. Tap Import to start, and if you get stuck, reply here and tell us what you see."],
     founder:[`RosterView for ${al}`, hi+`you're one of the first from ${al}. Bring in one month of your roster (a screenshot or PDF): tap Import and choose it. Then send us the same file in Profile › Get my airline working, so we can teach the app ${al} properly, and RosterView is yours free for life.`],
+    fixed:["Your roster is fixed", hi+"your roster didn't come in right, and that was on our side. It's fixed now. When a card at the top says a new version is ready, tap Update now: your roster is put right by itself, and you don't need to import again. If a day still looks wrong, reply here with the date."],
     working:["Your roster is being put right", hi+"your roster didn't come in right, and that was on our side. We're working on it. You don't need to import again: it's put right by itself with the next update. If you have a list of your duty codes, send it to info@rosterview.com and we'll add them."],
     welcome:["Welcome to RosterView", hi+"great to have your roster in. A code the app doesn't know, a time that looks wrong, or an idea: just reply here."]};
   return T[kind]||T.welcome;
@@ -2642,12 +2655,23 @@ function mailToMsg(){
   S.msgForm.p={title, body}; S.mail=null; drawMail(); draw();
   setTimeout(()=>{ const b=document.getElementById("msgB_p"); if(b){ b.scrollIntoView({block:"center"}); b.focus(); } }, 60);
 }
+/* One part at a time, for a mail app the page can't open by itself (Zoho Mail, 24 Dec 2026). */
+async function copyPart(k, b){
+  const P=S.pilot, M=S.mail; if(!P||!M) return; const i=P.info||{}, m=mailParts(M.kind, i, M.o);
+  try{
+    if(k==="body"){ try{ await navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([m.html],{type:"text/html"}), "text/plain":new Blob([m.text],{type:"text/plain"})})]); }catch(e){ await navigator.clipboard.writeText(m.text); }
+      mailNote(P, M); }
+    else await navigator.clipboard.writeText(k==="to"?(i.email||""):m.subject);
+    const t=b.textContent; b.textContent="Copied"; setTimeout(()=>{ b.textContent=t; }, 1500);
+  }catch(e){ alert("Couldn't copy: "+e.message); }
+}
+function mailNote(P, M){ try{ const all=JSON.parse(localStorage.getItem("cr_mailed")||"{}"); all[P.id]={kind:M.kind, role:(M.o||{}).role||"pilot", at:new Date().toISOString()}; localStorage.setItem("cr_mailed", JSON.stringify(all)); }catch(e){} }
 async function copyMail(){
   const P=S.pilot, M=S.mail; if(!P||!M) return; const i=P.info||{}, m=mailParts(M.kind, i, M.o);
   try{
     await navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([m.html],{type:"text/html"}), "text/plain":new Blob([m.text],{type:"text/plain"})})]);
   }catch(e){ try{ await navigator.clipboard.writeText(m.text); }catch(e2){ alert("Couldn't copy: "+e.message); return; } }
-  try{ const all=JSON.parse(localStorage.getItem("cr_mailed")||"{}"); all[P.id]={kind:M.kind, role:(M.o||{}).role||"pilot", at:new Date().toISOString()}; localStorage.setItem("cr_mailed", JSON.stringify(all)); }catch(e){}
+  mailNote(P, M);
   const ok=$("#mailOk"); if(ok) ok.innerHTML=`<b style="color:var(--good-ink,#1d7a3c)">Copied.</b> In the new message, click in the text and press ⌘V (on the phone: hold a finger in the text, then Paste).`;
   if(i.email) location.href=`mailto:${encodeURIComponent(i.email)}?subject=${encodeURIComponent(m.subject)}`;
 }
@@ -2726,7 +2750,7 @@ function drawSide(){
         <div><b>${i.log_entries?num(i.log_entries):"–"}</b><span>logbook entries${i.log_minutes?" · "+hm(i.log_minutes):""}</span></div>
         <div><b style="${+i.errors_7d?"color:var(--bad-ink)":""}">${num(i.errors_7d)}</b><span>errors in 7 days</span></div>
       </div>
-      <div class="row-form" style="margin:10px 0 4px"><button class="btn sm primary" onclick="openMail()">${rosterOdd(P)?"✉︎ Email: roster being put right":"✉︎ Welcome email"}</button>
+      <div class="row-form" style="margin:10px 0 4px"><button class="btn sm primary" onclick="openMail()">${{fixed:"✉︎ Email: roster fixed, just update",working:"✉︎ Email: roster being put right"}[mailKindFor(P)]||"✉︎ Welcome email"}</button>
         <button class="btn sm" onclick="pickDeliver(null,'${esc(P.id)}')" title="Their app adds it the next time it opens">Put a logbook in…</button> ${dlvLine(P.id)}
         <button class="btn sm${(P.flags||{}).founder?" primary":""}" onclick="toggleFounder('${esc(P.id)}')" title="Free for life once Pro exists">${(P.flags||{}).founder?"★ Founder pilot · free for life":"☆ Make founder"}</button>
         <span class="faint" style="font-size:12px">${(m=>m?`Copied for them ${ago(m.at)}`:(i.email?"Asks how you can help":"No email on this account"))(mailSent(P.id))}</span></div>${crewLineHtml(P.id)}`);
