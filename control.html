@@ -2020,8 +2020,23 @@ function pickDeliver(helpId, uid){
   inp.onchange=async ()=>{ const f=inp.files&&inp.files[0]; if(f) await sendDeliver(helpId, uid, f.name, await f.text()); };
   inp.click();
 }
+/* A roster we read again from the plan the pilot sent (R241 or later). The app keeps the old one, puts this in the way
+   an import goes in, and leaves it alone when the pilot has imported a newer page since. */
+async function sendRoster(uid, doc){
+  const it=doc.roster.items, pl=(S.pilots||[]).find(p=>p.id===uid)||{}, n=it.filter(e=>e.type==="flight").length;
+  if(!doc.for || String(uid).slice(0,8)!==String(doc.for)){ alert("This roster was made for another pilot. Nothing was sent."); return; }
+  // an older app doesn't know this kind of file: it waits until the version that does is on their phone
+  { const v=x=>+String(x||"").replace(/\D/g,"")||0, theirs=(S.pilot&&S.pilot.id===uid&&(S.pilot.info||{}).app_tag)||pl.app_tag;
+    if(!DEMO && Math.max(v(VER&&VER.everyone), v(theirs))<241){ alert("Not yet. This needs R241 on their phone, and everyone is on "+((VER&&VER.everyone)||"an older version")+". Nothing was sent."); return; } }
+  if(!it.length || !doc.roster.from || !doc.roster.to){ alert("There is no roster in it."); return; }
+  if(!confirm(`Put this roster into ${pl.pilot||"this pilot"}'s app?\n\n${num(n)} flights, ${doc.roster.from} to ${doc.roster.to}.\n\nIt goes in the next time they open the app, once it is on R241 or later. Their old roster is kept and one tap brings it back. Duties they typed in stay.`)) return;
+  if(DEMO){ (S.dlv=S.dlv||[]).unshift({user_id:uid, n, block_min:0, status:"waiting", created_at:new Date().toISOString()}); draw(); return; }
+  try{ await rpc("admin_logbook_deliver",{p_user:uid, p_help:null, p_name:String(doc.from||"Roster").slice(0,200), p_data:JSON.stringify(doc), p_n:n, p_block:0, p_note:"roster"}); await load(); }
+  catch(e){ alert(e.message||String(e)); }
+}
 async function sendDeliver(helpId, uid, fname, text){
   let doc=null; try{ doc=JSON.parse(text); }catch(e){ alert("That isn't a logbook file (not JSON)."); return; }
+  if(doc && doc.roster && Array.isArray(doc.roster.items)) return sendRoster(uid, doc);
   const swap=doc && doc.swap && Array.isArray(doc.swap.entries) ? doc.swap : null, drop=(swap&&Array.isArray(swap.drop)) ? swap.drop : [];
   const rows=swap ? swap.entries : Array.isArray(doc) ? doc : (doc && Array.isArray(doc.entries) ? doc.entries : null);
   if(!rows || !rows.length){ alert("There are no logbook entries in it."); return; }
@@ -2443,13 +2458,16 @@ function rosterOdd(P){ return (P&&P.months||[]).some(mo=>{ const f=(Array.isArra
   let pairs=0, br=0; f.forEach((e,i)=>{ const q=f[i-1]; if(q&&q.to&&e.from){ pairs++; if(q.to!==e.from) br++; } });
   return pairs>=12 && br*100>=pairs*65; }); }
 function mailKindFor(P){
-  const i=P.info||{};
+  const i=P.info||{}, was=mailSent(P.id);
+  // they wrote back with their file: thank them, and once a corrected roster was put in, say so (24 Dec 2026)
+  if(was && was.kind==="thanks") return (S.dlv||[]).some(d=>d.user_id===P.id) ? "done" : "thanks";
+  if(was && (was.kind==="fixed"||was.kind==="working") && rosterOdd(P)) return "thanks";
   if(rosterOdd(P)) return FIXED_IN[String(i.airline||"").toUpperCase()] ? "fixed" : "working";
   if(+i.months>0 || (P.months||[]).length) return "welcome";
   if(mailTried(P)) return "retry";
   return MAIL_READS.has(String(i.airline||"").toUpperCase()) ? "help" : "founder";
 }
-const MAIL_KINDS=[["founder","Founder pilot"],["fixed","Founder pilot, roster fixed: just update"],["working","Founder pilot, roster being put right"],["help","Help with the roster"],["retry","Welcome, sorry: try again"],["welcome","Welcome, roster in"]];
+const MAIL_KINDS=[["founder","Founder pilot"],["fixed","Founder pilot, roster fixed: just update"],["working","Founder pilot, roster being put right"],["thanks","Thank you for the file, we're on it"],["done","Founder pilot, we put your roster right"],["help","Help with the roster"],["retry","Welcome, sorry: try again"],["welcome","Welcome, roster in"]];
 /* TRIED, DIDN'T WORK (Alen, 21 Dec 2026, after David's import was lost: "make this email in
    control panel for people who dont have roster in. so there should be welcome, and this email
    inside"). Picked by itself for someone with no roster who has tried to import. */
@@ -2464,6 +2482,10 @@ function mailRoleFor(P){ const row=(S.pilots||[]).find(x=>x.id===P.id)||{}; retu
 function mailRank(P){ const row=(S.pilots||[]).find(x=>x.id===P.id)||{}; return String((P.info&&P.info.rank)||row.rank||"").trim(); }
 const mailKinds=role=>MAIL_KINDS.map(([k,l])=>[k, role==="cabin" ? l.replace("Founder pilot","Founding crew member") : l]);
 const mailKindName=(k,role)=>(mailKinds(role).find(x=>x[0]===k)||[,""])[1];
+/* Who signs, kept on this computer only. */
+const MAIL_TEAM="The RosterView team";
+function mailSign(){ try{ return localStorage.getItem("cr_sign")||MAIL_TEAM; }catch(e){ return MAIL_TEAM; } }
+function mailSignSet(v){ try{ v=String(v||"").trim(); if(v && v!==MAIL_TEAM) localStorage.setItem("cr_sign", v.slice(0,60)); else localStorage.removeItem("cr_sign"); }catch(e){} mailEdit(); }
 function mailFirst(i){ const f=String(i.pilot||"").trim().split(/\s+/)[0]||"";
   return f.length>1 && f===f.toUpperCase() ? f[0]+f.slice(1).toLowerCase() : f; }        // "SAM" -> "Sam"
 function mailParts(kind, i, o){
@@ -2484,8 +2506,44 @@ function mailParts(kind, i, o){
       ${step(2,`<b>Are the times on it in UTC or local time?</b>`)}
       ${step(3,`<b>Could you send us one month?</b> A busy one is best, with flights, days off, standby and training. A screenshot or a PDF is fine, and if there's a page that explains the codes, add that too. Cover up any names you like. We never need your password.`)}</table>
     ${p(`Just reply to this email, or in the app go to <b>Profile › Get my airline working</b>.`)}`;
+  const pair=(l,r)=>`<table role="presentation" width="100%" style="border-collapse:collapse"><tr>
+      <td width="50%" valign="top" style="padding:0 6px 12px 0">${l}</td><td width="50%" valign="top" style="padding:0 0 12px 6px">${r}</td></tr></table>`;
+  const shot=(f,alt)=>`<img src="${MAIL_IMG}${f}" width="270" alt="${esc(alt)}" style="display:block;width:100%;max-width:270px;height:auto;border:0;border-radius:16px">`;
   let subject, pre, body;
-  if(kind==="founder"){
+  const own=String(o.own||"").trim(), OWN=own?p(esc(own).replace(/\n/g,"<br>")):"", sign=String(o.sign||mailSign()).trim()||MAIL_TEAM;
+  const li=(b,t)=>`<tr><td width="18" valign="top" style="padding:0 0 10px;${F}font-size:16px;line-height:24px;color:#1c5f91">\u2022 </td><td style="padding:0 0 10px;${F}font-size:16px;line-height:24px;color:#1d2733"><b>${b}</b> ${t}</td></tr>`;
+  /* What the app does, short, with pictures: under the two emails to somebody who sent us their file. */
+  const feats=()=>`${pair(shot("s-month.jpg","Your month at a glance: flights, days off, standby and training, each in its own colour"), shot("s-flight.jpg","Every trip in detail: duty times, crew, the weather and your time on the ground"))}
+      <table role="presentation" width="100%" style="border-collapse:collapse;margin:6px 0 10px">
+      ${li("Family.","A simple view for the people at home, with times in their own time zone.")}
+      ${cc?"":li("Logbook.","Your flights go in by themselves. You can bring in your old logbook and export it as a PDF.")}
+      ${li("Calendar, widgets and Apple Watch.","Your next duty without opening the app.")}
+      ${li("Rest.","A plan for your sleep around your flights.")}
+      ${li("Crew.","See who else is on RosterView, and share rosters if you both want to.")}
+      ${li("Your 2026 Wrapped.",cc?"Your year in the air, made from your roster, to keep or to share.":"Your year in the air, made from your logbook, to keep or to share.")}</table>
+      ${pair(shot("s-family.jpg","Family sees when you land: every day in plain words, in their own time"), shot("w-sunset.jpg","2026 Wrapped: your routes on a globe with hours, flights, countries and kilometres"))}`;
+  if(kind==="thanks"){
+    /* Aya's own words (24 Dec 2026) */
+    subject=`Thank you for your roster`;
+    pre=`We're working on it, and you won't need to do anything.`;
+    body=`${p(`Dear ${first},`)}${p(`Thank you for your email and your roster file.`)}
+      ${p(`We are working on it now and will fix all flights and days from our side. You won't need to do anything.`)}${OWN}
+      ${kick("By the way")}${h("What RosterView can do for you")}${feats()}
+      ${p(`If you have a question or an idea, just reply. We read every email.`)}`;
+  } else if(kind==="done"){
+    subject=`Your roster is right now, and you're a RosterView founder`;
+    pre=`Open the app once and your corrected roster comes in by itself.`;
+    body=`${p(`Dear ${first},`)}${p(`Thank you for your file. It was exactly what we needed.`)}
+      ${p(`The mistake was ours: the app read parts of your roster into the wrong days. We have read it again from start to finish and put every day right.`)}
+      ${p(`Open RosterView once with internet on, and your corrected roster comes in by itself. Your old one is kept, so one tap brings it back if anything looks wrong.`)}${OWN}
+      <table role="presentation" width="100%" style="border-collapse:separate;margin:4px 0 22px"><tr><td style="background:#0e3a5c;background-image:linear-gradient(160deg,#0e3a5c 0%,#1c5f91 100%);border-radius:18px;padding:22px 24px">
+        <p style="margin:0 0 6px;${F}font-size:13px;line-height:18px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#9fd6fb">${cc?"Founding crew member":"Founder pilot"}</p>
+        <p style="margin:0 0 8px;${F}font-size:22px;line-height:28px;font-weight:700;color:#ffffff;letter-spacing:-.3px">You are a RosterView founder now.</p>
+        <p style="margin:0;${F}font-size:15px;line-height:22px;color:#d4e6f5">You'll see a gold star on your photo, and the app stays free for you, whatever it costs later.</p>
+      </td></tr></table>
+      ${kick("Worth trying now")}${h("Your roster is in. Here's what else is there.")}${feats()}
+      ${p(`If you like it, please tell your friends and colleagues. Any airline is welcome, and if a roster doesn't read well, one file like yours is usually enough for us to fix it.`)}`;
+  } else if(kind==="founder"){
     subject=`RosterView for ${al||"your airline"}: be our ${cc?"founding crew member":"founder pilot"}`;
     pre=`Help us get RosterView reading ${al||"your airline"} rosters, and it's yours free for life.`;
     body=`${p(`Hi ${first},`)}${me}
@@ -2562,9 +2620,6 @@ function mailParts(kind, i, o){
     body=`${p(`Hi ${first},`)}${me}
       ${p(`Your roster made it in, great to have you on board. How can we help? A duty code the app doesn't recognise, a time that looks wrong, or an idea for something you'd like: just reply. We read every one.`)}`;
   }
-  const pair=(l,r)=>`<table role="presentation" width="100%" style="border-collapse:collapse"><tr>
-      <td width="50%" valign="top" style="padding:0 6px 12px 0">${l}</td><td width="50%" valign="top" style="padding:0 0 12px 6px">${r}</td></tr></table>`;
-  const shot=(f,alt)=>`<img src="${MAIL_IMG}${f}" width="270" alt="${esc(alt)}" style="display:block;width:100%;max-width:270px;height:auto;border:0;border-radius:16px">`;
   /* 21 Dec 2026: cabin crew have Wrapped too now (R231, made from the roster); the pictures are
      the Night flight globe in its Sunset look and the Sunrise card (Alen's pick). */
   const wrapped=`${kick("New")}${h("Your 2026 Wrapped.")}
@@ -2575,7 +2630,7 @@ function mailParts(kind, i, o){
       ${kind==="founder"?p(`Compare and swaps come alive as your colleagues join.`,"color:#4a5867"):""}
       ${pair(shot("s-month.jpg","Your month at a glance: flights, days off, standby and training, each in its own colour"), shot("s-flight.jpg","Every trip in detail: duty times, crew, the weather and your time on the ground"))}
       ${pair(shot("s-swap.jpg","Find a swap that works: both weeks side by side, with what changes for you"), shot("s-family.jpg","Family sees when you land: every day in plain words, in their own time"))}
-      ${kick("Coming soon")}${h("RosterView on your Apple Watch.")}
+      ${kick("On your wrist")}${h("RosterView on your Apple Watch.")}
       ${p(`Your next flight on your watch face, counting down to check-in and landing. Four styles to choose from.`,"color:#4a5867")}
       ${pair(shot("s-watch.jpg","Your next flight on Apple Watch, counting down to check-in and landing"), shot("s-styles.jpg","Four watch styles: next flight, route, countdown and red tile"))}`;
   const html=`<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(pre)}</div>
@@ -2584,19 +2639,19 @@ function mailParts(kind, i, o){
   <table role="presentation" style="border-collapse:collapse;margin:0 0 26px"><tr><td width="38"><img src="${MAIL_IMG}icon.png" width="28" height="28" alt="" style="display:block;border-radius:7px;width:28px;height:28px"></td>
     <td style="${F}font-size:15px;font-weight:600;color:#0b1a2a">RosterView</td></tr></table>
   ${body}
-  ${kind==="working"||kind==="fixed"?"":soon}
-  ${p(`Thanks again, and have a good trip.`,"margin-top:16px")}
-  ${p(`The RosterView team`)}
+  ${/^(working|fixed|thanks|done)$/.test(kind)?"":soon}
+  ${kind==="thanks"||kind==="done"?p(`Kind regards,`,"margin-top:16px"):OWN+p(`Thanks again, and have a good trip.`,"margin-top:16px")}
+  ${p(sign===MAIL_TEAM?MAIL_TEAM:esc(sign)+"<br>RosterView")}
 </td></tr></table></td></tr></table>`;
   const textOnly=html.replace(/^<div style="display:none[^]*?<\/div>/,"").replace(/<br\s*\/?>/g,"\n").replace(/<\/(p|tr|div)>/g,"\n").replace(/<[^>]+>/g,"").replace(/&nbsp;/g," ")
     .replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/[ \t]+/g," ").replace(/\n\s*\n+/g,"\n\n").trim();
   return {subject, html, text:textOnly};
 }
-function openMail(){ const P=S.pilot; if(!P||!P.info) return; S.mail={kind:mailKindFor(P), o:{first:mailFirst(P.info), al:airlinePretty(P.info.airline), role:mailRoleFor(P)}}; drawMail(); }
+function openMail(k){ const P=S.pilot; if(!P||!P.info) return; S.mail={kind:k||mailKindFor(P), o:{first:mailFirst(P.info), al:airlinePretty(P.info.airline), role:mailRoleFor(P)}}; drawMail(); }
 function mailDoc(m){ return `<!DOCTYPE html><meta charset="utf-8"><base href="${esc(location.href)}"><body style="margin:0">${m.html}</body>`; }
 /* Typing in the name boxes redraws only the preview and the subject, so the box keeps its focus. */
 function mailEdit(){ const M=S.mail, P=S.pilot; if(!M||!P) return;
-  M.o={first:($("#mFirst")||{}).value||"", al:($("#mAl")||{}).value||"", role:M.o.role};
+  M.o={first:($("#mFirst")||{}).value||"", al:($("#mAl")||{}).value||"", role:M.o.role, own:($("#mOwn")||{}).value||"", sign:($("#mSign")||{}).value||""};
   const m=mailParts(M.kind, P.info, M.o), f=$("#mailRoot iframe"), sj=$("#mSubj");
   if(f) f.srcdoc=mailDoc(m); if(sj) sj.textContent=m.subject; }
 function mailSent(id){ try{ return JSON.parse(localStorage.getItem("cr_mailed")||"{}")[id]||null; }catch(e){ return null; } }
@@ -2622,6 +2677,9 @@ function drawMail(){
           <label for="mFirst">Hi</label><input id="mFirst" value="${esc(M.o.first)}" oninput="mailEdit()" placeholder="first name">
           <label for="mAl">Airline</label><input id="mAl" value="${esc(M.o.al)}" oninput="mailEdit()" placeholder="airline name"></div>
         <div class="faint" style="font-size:12px;margin-bottom:14px">Signed up as "${esc(i.pilot||"")}"${i.airline?`, ${esc(i.airline)}`:""}. Fix the spelling here if it reads oddly.</div>
+        <h2 style="font-size:13px;margin:0 0 6px"><label for="mOwn">Your own words</label></h2>
+        <textarea id="mOwn" rows="3" oninput="mailEdit()" placeholder="A sentence only for them, for example a holiday wish" style="width:100%;margin-bottom:8px">${esc(M.o.own||"")}</textarea>
+        <div style="display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center;font-size:12.5px;margin-bottom:14px"><label for="mSign">Signed</label><input id="mSign" value="${esc(M.o.sign||mailSign())}" onchange="mailSignSet(this.value)" oninput="mailEdit()"></div>
         <h2 style="font-size:13px;margin:0 0 6px">Subject</h2><div id="mSubj" style="font-size:13px;margin-bottom:14px">${esc(m.subject)}</div>
         <h2 style="font-size:13px;margin:0 0 6px">To</h2><div style="font-size:13px;margin-bottom:16px">${esc(i.email||"(no email on the account)")}</div>
         <button class="btn primary" style="width:100%" onclick="copyMail()"${i.email?"":" disabled"}>Copy email and open a new message</button>
@@ -2630,7 +2688,7 @@ function drawMail(){
         <button class="btn" style="width:100%;margin-top:12px" onclick="mailToMsg()">Send as a message in the app instead</button>
         <div class="faint" style="font-size:12px;margin:8px 0 16px;line-height:1.5">A new message opens in your mail app with their address and the subject. Send it from <b>info@rosterview.com</b>, so replies come back there. Click in the message, press <b>⌘V</b> (on the phone: hold a finger in the text, then <b>Paste</b>), read it, then press Send yourself. Nothing is sent from here.</div>
         <div id="mailOk" class="muted" style="font-size:12.5px;margin-bottom:16px">${was?`You copied a "${esc(mailKindName(was.kind, was.role||"pilot"))}" email for them on ${esc(new Date(was.at).toLocaleDateString(undefined,{day:"numeric",month:"short"}))}.`:""}</div>
-        ${M.kind==="founder"||M.kind==="working"||M.kind==="fixed"?`<h2 style="font-size:13px;margin:0 0 6px">${M.o.role==="cabin"?"Founding crew member":"Founder pilot"}</h2><div class="row-form"><span class="muted" style="flex:1;font-size:12.5px">${founder?"Marked as a founder: free for life, when Pro comes.":"Mark them once they say yes, so Pro never charges them."}</span>
+        ${M.kind==="founder"||M.kind==="working"||M.kind==="fixed"||M.kind==="done"?`<h2 style="font-size:13px;margin:0 0 6px">${M.o.role==="cabin"?"Founding crew member":"Founder pilot"}</h2><div class="row-form"><span class="muted" style="flex:1;font-size:12.5px">${founder?"Marked as a founder: free for life, when Pro comes.":"Mark them once they say yes, so Pro never charges them."}</span>
           <button class="btn sm${founder?"":" primary"}" onclick="setFounder('${esc(P.id)}', ${!founder})">${founder?"Unmark":"Mark founder"}</button></div>`:""}
       </div></div></div></div>`;
 }
@@ -2652,6 +2710,8 @@ function mailMsgText(kind, i, o){
     founder:[`RosterView for ${al}`, hi+`you're one of the first from ${al}. Bring in one month of your roster (a screenshot or PDF): tap Import and choose it. Then send us the same file in Profile › Get my airline working, so we can teach the app ${al} properly, and RosterView is yours free for life.`],
     fixed:["Your roster is fixed", hi+"your roster didn't come in right, and that was on our side. It's fixed now. When a card at the top says a new version is ready, tap Update now: your roster is put right by itself, and you don't need to import again. If a day still looks wrong, reply here with the date."],
     working:["Your roster is being put right", hi+"your roster didn't come in right, and that was on our side. We're working on it. You don't need to import again: it's put right by itself with the next update. If you have a list of your duty codes, send it to info@rosterview.com and we'll add them."],
+    thanks:["Thank you for your roster", hi+"thank you for your roster file. We're working on it now and will fix all flights and days from our side. You won't need to do anything."],
+    done:["Your roster is right now", hi+"we read your roster again from start to finish and put every day right. Your old one is kept, so one tap brings it back. If a day still looks wrong, reply here with the date."],
     welcome:["Welcome to RosterView", hi+"great to have your roster in. A code the app doesn't know, a time that looks wrong, or an idea: just reply here."]};
   return T[kind]||T.welcome;
 }
@@ -2758,7 +2818,8 @@ function drawSide(){
         <div><b>${i.log_entries?num(i.log_entries):"–"}</b><span>logbook entries${i.log_minutes?" · "+hm(i.log_minutes):""}</span></div>
         <div><b style="${+i.errors_7d?"color:var(--bad-ink)":""}">${num(i.errors_7d)}</b><span>errors in 7 days</span></div>
       </div>
-      <div class="row-form" style="margin:10px 0 4px"><button class="btn sm primary" onclick="openMail()">${{fixed:"✉︎ Email: roster fixed, just update",working:"✉︎ Email: roster being put right"}[mailKindFor(P)]||"✉︎ Welcome email"}</button>
+      <div class="row-form" style="margin:10px 0 4px"><button class="btn sm primary" onclick="openMail()">${{fixed:"✉︎ Email: roster fixed, just update",working:"✉︎ Email: roster being put right",thanks:"✉︎ Email: thank you, we're on it",done:"✉︎ Email: roster put right, founder"}[mailKindFor(P)]||"✉︎ Welcome email"}</button>
+        ${rosterOdd(P)&&mailKindFor(P)!=="thanks"?`<button class="btn sm" onclick="openMail('thanks')" title="They sent their roster file">✉︎ Thank you, we're on it</button>`:""}
         <button class="btn sm" onclick="pickDeliver(null,'${esc(P.id)}')" title="Their app adds it the next time it opens">Put a logbook in…</button> ${dlvLine(P.id)}
         <button class="btn sm${(P.flags||{}).founder?" primary":""}" onclick="toggleFounder('${esc(P.id)}')" title="Free for life once Pro exists">${(P.flags||{}).founder?"★ Founder pilot · free for life":"☆ Make founder"}</button>
         <span class="faint" style="font-size:12px">${(m=>m?`Copied for them ${ago(m.at)}`:(i.email?"Asks how you can help":"No email on this account"))(mailSent(P.id))}</span></div>${crewLineHtml(P.id)}`);
