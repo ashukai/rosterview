@@ -2762,6 +2762,15 @@ async function setFounder(id, on){
 }
 
 /* ---------- one pilot ---------- */
+/* Which version is on their phone, at the top of their page (Alen, 24 Dec 2026: "ADD WHICH VERSION PILOTS HAVE WHEN I
+   OPEN THEIR PAGE"). It is the one they had when they last opened the app: a phone never opened says nothing newer. */
+function verChip(i){
+  if(!i || !Object.keys(i).length) return "";
+  const t=tagNum(i.app_tag), all=tagNum(VER&&VER.everyone), when=i.online_seen||i.last_seen;
+  if(!t) return `<span class="tag" title="No version reported yet">Version not known</span>`;
+  const [c,w]=!all?["",""]:t<all?["warn",`, latest is R${all}`]:t>all?[""," (test version)"]:["good",", the latest"];
+  return `<span class="tag ${c}" style="white-space:nowrap;vertical-align:2px;letter-spacing:0" title="The version they had when they last opened the app${when?", "+esc(ago(when)):""}">R${t}${w}</span>`;
+}
 /* The month to open on: this one, or the nearest before it. Newest first, a licence date in 2035 read as a duty opened first (24 Dec 2026). */
 function nowMonthAt(ms){ const now=new Date().toLocaleDateString("sv").slice(0,7); const i=(ms||[]).findIndex(m=>m && m.month<=now); return i<0 ? Math.max(0,(ms||[]).length-1) : i; }
 async function openPilot(id){
@@ -2803,13 +2812,13 @@ function drawSide(){
     dr.dataset.pid=""; drawOverlay(); return; }
   if(dr.dataset.pid!==P.id){ dr.dataset.pid=P.id; const bd=$("#drawerBd"); if(bd) bd.scrollTop=0; }
   const i=P.info||{};
-  set("drawerHd", `<h3>${esc(i.pilot||"Loading…")} <span class="faint" style="font-weight:600;font-size:13px">${i.staff?"#"+esc(i.staff):""}</span></h3>
+  set("drawerHd", `<h3>${esc(i.pilot||"Loading…")} <span class="faint" style="font-weight:600;font-size:13px">${i.staff?"#"+esc(i.staff):""}</span> ${verChip(i)}</h3>
       <span class="muted" style="font-size:12.5px">${esc(i.airline||"")}${i.rank?" · "+esc(i.rank):""}${i.email?" · "+esc(i.email):""}</span>
       <button class="btn" onclick="S.pilot=null;S.mail=null;drawMail();drawSide()" aria-label="Close">✕</button>`);
   if(!P.info){ set("pTop", `<div class="empty">Loading…</div>`); set("pRest",""); const r=$("#pRoster"); if(r){ r.innerHTML=""; r.dataset.key=""; } drawOverlay(); return; }
   set("pTop", `<div class="facts">
         <div><b>${ago(i.joined)}</b><span>joined</span></div>
-        <div><b>${ago(i.online_seen||i.last_seen)}</b><span>last seen${i.online_view?" · "+esc(SCREEN_NAME[i.online_view]||i.online_view):""} · ${esc(vlabel(i.app_tag))}</span></div>
+        <div><b>${ago(i.online_seen||i.last_seen)}</b><span>last seen${i.online_view?" · "+esc(SCREEN_NAME[i.online_view]||i.online_view):""}</span></div>
         <div><b>${num(i.months)}</b><span>roster months${i.last_import?" · last "+ago(i.last_import):""}</span></div>
         <div><b>${i.log_entries?num(i.log_entries):"–"}</b><span>logbook entries${i.log_minutes?" · "+hm(i.log_minutes):""}</span></div>
         <div><b style="${+i.errors_7d?"color:var(--bad-ink)":""}">${num(i.errors_7d)}</b><span>errors in 7 days</span></div>
