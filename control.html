@@ -2430,8 +2430,7 @@ async function loadPage(P, page){
    a founder pilot and get the app free for life if he helps us bring his airline
    on board ... show the app (coming soon) with the new design and watch from 1.0.6."
    Nothing is sent from here. "Copy email" puts the finished email (pictures and
-   all) on the clipboard and opens a new message to the pilot in your own mail
-   app; you paste, read it, and press Send yourself. The pictures are made-up
+   all) on the clipboard; you paste it in your own mail, read it, and press Send yourself. The pictures are made-up
    demo screens (FRA, code ND), served from this site's mail/ folder. */
 const MAIL_IMG = location.protocol==="file:" ? "mail/" : "https://ashukai.github.io/rosterview/mail/";
 /* Airlines marked ready:true in the app's AIRLINES list (index.html), and how
@@ -2493,7 +2492,9 @@ function mailParts(kind, i, o){
   const fn=(o.first!=null?o.first:mailFirst(i)).trim(), first=esc(fn||"there");
   const al=(o.al!=null?o.al:airlinePretty(i.airline)).trim(), AL=esc(al||"your airline");
   const how=MAIL_HOW[String(i.airline||"").toUpperCase()]||"web";
-  const F="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;";
+  /* Helvetica Neue (24 Dec 2026, owner: "one nice font that both Zoho and control panel have ... some apple one"): on every
+     iPhone and Mac by that name, and Zoho Mail takes it in its System Font box, so words added there match. Arial elsewhere. */
+  const F="font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;";
   const p=(t,x="")=>`<p style="margin:0 0 16px;${F}font-size:16px;line-height:25px;color:#1d2733;${x}">${t}</p>`;
   const step=(n,t)=>`<tr><td width="34" valign="top" style="padding:0 0 12px"><div style="width:24px;height:24px;border-radius:12px;background:#e3eef8;color:#1c5f91;${F}font-weight:700;font-size:13px;line-height:24px;text-align:center">${n}</div></td><td style="padding:1px 0 12px;${F}font-size:16px;line-height:24px;color:#1d2733">${t}</td></tr>`;
   const img=(f,alt)=>`<img src="${MAIL_IMG}${f}" width="560" alt="${esc(alt)}" style="display:block;width:100%;max-width:560px;height:auto;border:0;border-radius:18px">`;
@@ -2683,11 +2684,10 @@ function drawMail(){
         <div style="display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center;font-size:12.5px;margin-bottom:14px"><label for="mSign">Signed</label><input id="mSign" value="${esc(M.o.sign||mailSign())}" onchange="mailSignSet(this.value)" oninput="mailEdit()"></div>
         <h2 style="font-size:13px;margin:0 0 6px">Subject</h2><div id="mSubj" style="font-size:13px;margin-bottom:14px">${esc(m.subject)}</div>
         <h2 style="font-size:13px;margin:0 0 6px">To</h2><div style="font-size:13px;margin-bottom:16px">${esc(i.email||"(no email on the account)")}</div>
-        <button class="btn primary" style="width:100%" onclick="copyMail()"${i.email?"":" disabled"}>Copy email and open a new message</button>
-        <div class="faint" style="font-size:12px;margin:10px 0 6px">Another mail app opens? On the iPhone: Settings › Apps › Default Apps › Email › Zoho Mail. Or copy the parts and paste them there:</div>
-        <div style="display:flex;gap:6px">${[["to","Address"],["subject","Subject"],["body","Email"]].map(([k,l])=>`<button class="btn sm" style="flex:1" onclick="copyPart('${k}',this)"${i.email||k!=="to"?"":" disabled"}>${l}</button>`).join("")}</div>
+        <button class="btn primary" style="width:100%" onclick="copyPart('body',this)">Copy email</button>
+        <div style="display:flex;gap:6px;margin-top:6px">${[["to","Copy address"],["subject","Copy subject"]].map(([k,l])=>`<button class="btn sm" style="flex:1" onclick="copyPart('${k}',this)"${i.email||k!=="to"?"":" disabled"}>${l}</button>`).join("")}</div>
         <button class="btn" style="width:100%;margin-top:12px" onclick="mailToMsg()">Send as a message in the app instead</button>
-        <div class="faint" style="font-size:12px;margin:8px 0 16px;line-height:1.5">A new message opens in your mail app with their address and the subject. Send it from <b>info@rosterview.com</b>, so replies come back there. Click in the message, press <b>⌘V</b> (on the phone: hold a finger in the text, then <b>Paste</b>), read it, then press Send yourself. Nothing is sent from here.</div>
+        <div class="faint" style="font-size:12px;margin:8px 0 16px;line-height:1.5">Paste it into a new message from <b>info@rosterview.com</b>, read it, then press Send yourself. Nothing is sent from here. The font is <b>Helvetica Neue</b>, size 12: use the same in Zoho for anything you add.</div>
         <div id="mailOk" class="muted" style="font-size:12.5px;margin-bottom:16px">${was?`You copied a "${esc(mailKindName(was.kind, was.role||"pilot"))}" email for them on ${esc(new Date(was.at).toLocaleDateString(undefined,{day:"numeric",month:"short"}))}.`:""}</div>
         ${M.kind==="founder"||M.kind==="working"||M.kind==="fixed"||M.kind==="done"?`<h2 style="font-size:13px;margin:0 0 6px">${M.o.role==="cabin"?"Founding crew member":"Founder pilot"}</h2><div class="row-form"><span class="muted" style="flex:1;font-size:12.5px">${founder?"Marked as a founder: free for life, when Pro comes.":"Mark them once they say yes, so Pro never charges them."}</span>
           <button class="btn sm${founder?"":" primary"}" onclick="setFounder('${esc(P.id)}', ${!founder})">${founder?"Unmark":"Mark founder"}</button></div>`:""}
@@ -2735,15 +2735,6 @@ async function copyPart(k, b){
   }catch(e){ alert("Couldn't copy: "+e.message); }
 }
 function mailNote(P, M){ try{ const all=JSON.parse(localStorage.getItem("cr_mailed")||"{}"); all[P.id]={kind:M.kind, role:(M.o||{}).role||"pilot", at:new Date().toISOString()}; localStorage.setItem("cr_mailed", JSON.stringify(all)); }catch(e){} }
-async function copyMail(){
-  const P=S.pilot, M=S.mail; if(!P||!M) return; const i=P.info||{}, m=mailParts(M.kind, i, M.o);
-  try{
-    await navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([m.html],{type:"text/html"}), "text/plain":new Blob([m.text],{type:"text/plain"})})]);
-  }catch(e){ try{ await navigator.clipboard.writeText(m.text); }catch(e2){ alert("Couldn't copy: "+e.message); return; } }
-  mailNote(P, M);
-  const ok=$("#mailOk"); if(ok) ok.innerHTML=`<b style="color:var(--good-ink,#1d7a3c)">Copied.</b> In the new message, click in the text and press ⌘V (on the phone: hold a finger in the text, then Paste).`;
-  if(i.email) location.href=`mailto:${encodeURIComponent(i.email)}?subject=${encodeURIComponent(m.subject)}`;
-}
 /* FOUNDER NEXT TO EVERY PILOT (Alen, 12 Dec 2026: "do we have a founder option next
    to each pilot that joins?"). A star beside the name once marked; a one-tap button in
    the new-pilots list and on the pilot's card. The list of founders needs SQL part 65;
