@@ -269,7 +269,7 @@ body.pilot-open::after{content:""; position:fixed; inset:0; background:rgba(5,8,
 .msgc.grp{margin:4px 0 14px; padding:12px 14px; border-radius:12px; background:var(--fill)}
 .ni{position:relative; padding-right:34px}
 .nix{position:absolute; right:2px; top:6px; width:30px; height:30px; border:none; border-radius:8px; background:transparent; color:var(--faint); cursor:pointer; font-size:13px}
-.nix:hover{background:var(--fill); color:var(--ink)}
+.nix:hover{background:var(--fill); color:var(--ink)} .nix.st{position:static; flex:none} td.xc{width:34px; padding-left:0; padding-right:0; text-align:right}
 .needft{display:flex; align-items:center; gap:12px; margin-top:10px; font-size:13px}
 .needft a{color:var(--sub)}
   .lbts{display:flex; flex-wrap:wrap; gap:10px; margin:2px 0 14px}
@@ -551,20 +551,18 @@ function draw(){
       <span class="muted">${esc(sqlPartsNeeded())}</span></div>`:""}
     <div class="grid">
       ${S.tab==="today"?`
+      <section class="card c12" aria-labelledby="hGoal"><h2 id="hGoal">The goal: ${num(GOAL.users)} users and ${num(GOAL.paying)} paying by ${new Date(GOAL.by+"T12:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"})}</h2>
+        <div class="cap">Where we are, and the pace it takes from here</div>${goalHtml()}</section>
+      <section class="card c5" aria-labelledby="hKpi"><h2 id="hKpi">Right now</h2><div class="cap">${S.loadedAt?"Updated "+hhmm(S.loadedAt):""}${DEMO?" · made-up data":""}</div>${kpiHtml()}</section>
+      <section class="card c7" aria-labelledby="hNeed"><h2 id="hNeed">Needs you</h2><div class="cap">Things a pilot is stuck on, newest first</div>${needHtml()}</section>
       <section class="card c7" aria-labelledby="hTrend"><h2 id="hTrend">${({active:"Active pilots per day",total:"Pilots in total",totalcc:"Cabin crew in total",signups:"Sign-ups per day",errors:"Errors per day",imports:"Roster imports per day"})[S.chart]}</h2>
         <div class="cap">Every day since the first sign-up${trendRows().length?" · "+trendRows().length+" days":""}</div>
         <div class="tabs" role="tablist">${[["active","Active pilots"],["total","Total pilots"],["totalcc","Total cabin crew"],["signups","Sign-ups"],["imports","Roster imports"],["errors","Errors"]].map(([k,l])=>
           `<button role="tab" aria-selected="${S.chart===k}" class="${S.chart===k?"on":""}" onclick="S.chart='${k}';draw()">${l}</button>`).join("")}</div>
         <div class="chart" id="trend">${trendSvg()}</div>${dayHtml()}</section>
-      <section class="card c5" aria-labelledby="hKpi"><h2 id="hKpi">Right now</h2><div class="cap">${S.loadedAt?"Updated "+hhmm(S.loadedAt):""}${DEMO?" · made-up data":""}</div>${kpiHtml()}</section>
-      <section class="card c12" aria-labelledby="hStart"><h2 id="hStart">Getting their roster in</h2>
-        <div class="cap">Everyone who joined in the last 45 days, or had an import fail: who is stuck, where, and what to do. Stuck first.</div>${startsHtml()}</section>
-      <section class="card c7" aria-labelledby="hNeed"><h2 id="hNeed">Needs you</h2><div class="cap">Things a pilot is stuck on, newest first</div>${needHtml()}</section>
       <section class="card c5" aria-labelledby="hAir"><h2 id="hAir">Airlines</h2><div class="cap">Is each airline working? Click one for its pilots</div>${airlinesHtml()}</section>
       <section class="card c7" aria-labelledby="hNew"><h2 id="hNew">New this week</h2><div class="cap">Everyone who joined in the last 7 days, and how far they got</div>${newWeekHtml()}</section>
             <section class="card c5" aria-labelledby="hFun"><h2 id="hFun">How far pilots get</h2><div class="cap">Every pilot, from signing up onwards</div>${funnelHtml()}</section>
-      <section class="card c12" aria-labelledby="hGoal"><h2 id="hGoal">The goal: ${num(GOAL.users)} users and ${num(GOAL.paying)} paying by ${new Date(GOAL.by+"T12:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"})}</h2>
-        <div class="cap">Where we are, and the pace it takes from here</div>${goalHtml()}</section>
       <section class="card c12" aria-labelledby="hFeed"><h2 id="hFeed">Activity</h2><div class="cap">What pilots did, newest first. Screens opened are not listed</div>${feedHtml()}</section>
 `:""}
       ${S.tab==="pilots"?`
@@ -577,12 +575,14 @@ function draw(){
       ${S.tab==="rosters"?`
       <section class="card c12" aria-labelledby="hImp"><h2 id="hImp">Imports</h2>
         <div class="cap">Every roster brought in, newest first. Blank days are days the page had and the app read nothing for. Click one to see the original beside what was read.</div>${importsHtml()}</section>
-      <section class="card c12" aria-labelledby="hWhy"><h2 id="hWhy">Why imports failed</h2>
-        <div class="cap">The last 45 days, by reason. "Newest version it happened on" says whether an update has already fixed it.</div>${failsHtml()}</section>
       <section class="card c12" aria-labelledby="hCodes"><h2 id="hCodes">Duty codes to name</h2>
         <div class="cap">Codes on pilots' rosters that have no name yet. Choose what kind of day it is (that sets the colour on the calendar) and type the name. Save, and every pilot at that airline gets it the next time the app opens.</div>${codesHtml()}</section>
       <section class="card c12" aria-labelledby="hHot"><h2 id="hHot">Crew hotels</h2>
         <div class="cap">Hotels pilots entered on their own layovers and chose to share. Approve one and every pilot at that airline sees it on that layover. Yours are approved as you add them.</div>${hotelsHtml()}</section>
+      <section class="card c12" aria-labelledby="hStart"><h2 id="hStart">Who could not get their roster in</h2>
+        <div class="cap">Everyone who joined in the last 45 days, or had an import fail: who is stuck, where, and what to do. The cross takes a line off your list; it comes back only if something new happens to them.</div>${startsHtml()}</section>
+      <section class="card c12" aria-labelledby="hWhy"><h2 id="hWhy">Why imports failed</h2>
+        <div class="cap">The last 45 days, by reason. "Newest version it happened on" says whether an update has already fixed it.</div>${failsHtml()}</section>
       `:""}
       ${S.tab==="messages"?`
       <section class="card c12" aria-labelledby="hIn"><h2 id="hIn">What pilots wrote</h2>
@@ -743,9 +743,19 @@ const NEED_DONE_KEY="cr_need_done", NEED_SEEN_KEY="cr_need_seen";
 /* "New since you last looked": the time of the previous visit, read once when the page opens. */
 const NEED_PREV=(()=>{ let v=0; try{ v=+localStorage.getItem(NEED_SEEN_KEY)||0; localStorage.setItem(NEED_SEEN_KEY, String(Date.now())); }catch(e){} return v; })();
 function needDone(){ try{ return new Set(JSON.parse(localStorage.getItem(NEED_DONE_KEY)||"[]")); }catch(e){ return new Set(); } }
-function needKey(n){ return String(n.uid||"")+"|"+String(n.at||"")+"|"+String(n.t||"").replace(/<[^>]+>/g,"").slice(0,60); }
+/* THE CROSS ON EVERY PROBLEM (owner, 24 Dec 2026: "the problems should be able to press x to delete").
+   A bug, a failed import or a slow screen keeps counting, so "the same line again" cannot be told by its
+   time: it stays away until it reaches more people or a newer version than when it was cleared. */
+const goneKey=(p,n,tag)=>p+"\u0001"+(+n||0)+"\u0001"+(tagNum(tag)||0);
+function isGone(p,n,tag){ for(const k of needDone()){ const x=k.split("\u0001"); if(x[0]===p && x.length===3 && +x[1]>=(+n||0) && +x[2]>=(tagNum(tag)||0)) return true; } return false; }
+const topTag=v=>String(v||"").split(/,\s*/).sort((a,b)=>tagNum(b)-tagNum(a))[0]||"";
+const bugKey=b=>["bug|"+b.msg, b.pilots, topTag(b.versions)], failKey=g=>["fail|"+g.t, g.who.size, g.tag], slowKey=b=>["slow|"+b.what, b.pilots, topTag(b.versions)];
+const startKey=(r,s)=>"start|"+r.user_id+"|"+s.t;
+const crossBtn=k=>`<button class="nix st" title="Take this off the list" aria-label="Take this off the list" onclick='event.stopPropagation();needClear([${esc(JSON.stringify(k))}])'>✕</button>`;
+const clearedNote=(n,p)=>n?`<div class="needft"><a href="#" onclick="event.preventDefault();needUnclear('${p}')">${num(n)} cleared · show ${n===1?"it":"them"} again</a></div>`:"";
+function needKey(n){ return n.key || String(n.uid||"")+"|"+String(n.at||"")+"|"+String(n.t||"").replace(/<[^>]+>/g,"").slice(0,60); }
 function needClear(keys){ const d=needDone(); keys.forEach(k=>d.add(k)); try{ localStorage.setItem(NEED_DONE_KEY, JSON.stringify([...d].slice(-600))); }catch(e){} draw(); }
-function needUnclear(){ try{ localStorage.removeItem(NEED_DONE_KEY); }catch(e){} draw(); }
+function needUnclear(p){ try{ if(p) localStorage.setItem(NEED_DONE_KEY, JSON.stringify([...needDone()].filter(k=>!k.startsWith(p+"|")))); else localStorage.removeItem(NEED_DONE_KEY); }catch(e){} draw(); }
 /* GROUPED (12 Dec 2026, Alen: "once i start getting more users it will be hard to
    read"). The same kind of thing is one line ("3 old logbooks would not import:
    Marta, Aiko, Tom"), opened with a tap; the worst and biggest come first; a
@@ -753,9 +763,10 @@ function needUnclear(){ try{ localStorage.removeItem(NEED_DONE_KEY); }catch(e){}
 const NEED_GROUPS={crew:["pilot to let in or close","pilots to let in or close"], check:["pilot with flights that cannot be right","pilots with flights that cannot be right"], lbfile:["logbook file sent that won't import","logbook files sent that won't import"], request:["airline request to answer","airline requests to answer"],
   lbfail:["old logbook would not import","old logbooks would not import"], empty:["roster import read nothing","roster imports read nothing"],
   noroster:["new pilot with no roster yet","new pilots with no roster yet"], airline:["airline with pilots but no way in","airlines with pilots but no way in"], bug:["bug on 2 or more phones","bugs on 2 or more phones"]};
+const needGone=(n,done)=>n.gk ? isGone(...n.gk) : done.has(needKey(n));
 function needIsNew(n){ return NEED_PREV && Date.parse(n.at||"")>NEED_PREV; }
 function needHtml(){
-  const all=needList(), done=needDone(), out=all.filter(n=>!done.has(needKey(n))), cleared=all.length-out.length;
+  const all=needList(), done=needDone(), out=all.filter(n=>!needGone(n,done)), cleared=all.length-out.length;
   const groups={}; out.forEach(n=>(groups[n.g||"x"] ||= []).push(n));
   const list=Object.keys(groups).map(g=>({g, items:groups[g], bad:groups[g].some(n=>n.dot==="bad"), at:groups[g].map(n=>String(n.at||"")).sort().pop()}))
     .sort((a,b)=>(b.bad-a.bad) || (b.items.length-a.items.length) || b.at.localeCompare(a.at));
@@ -798,7 +809,7 @@ function needList(){
   /* Signed up, nothing in after 6 hours: from their own events (SQL part 86). It used to look in the
      last 300 events of everybody, about two days, and said "no sign of trying" of people who had. */
   if((S.starts||[]).length) startRows().filter(x=>(x.s.k==="stuck"||x.s.k==="never") && Date.now()-Date.parse(x.r.joined)>6*3600000 && Date.now()-Date.parse(x.r.joined)<30*86400000).forEach(({r,s})=>
-    out.push({at:r.joined, dot:s.k==="stuck"?"bad":"warn", uid:r.user_id, g:"noroster", who:r.pilot, t:`${esc(r.pilot)} (${esc(r.airline)}) has no roster yet`, s:esc(s.t+". "+s.next)}));
+    out.push({at:r.joined, dot:s.k==="stuck"?"bad":"warn", uid:r.user_id, key:startKey(r,s), g:"noroster", who:r.pilot, t:`${esc(r.pilot)} (${esc(r.airline)}) has no roster yet`, s:esc(s.t+". "+s.next)}));
   else
   (S.pilots||[]).filter(p=>!+p.months && (Date.now()-new Date(p.joined))>6*3600000 && (Date.now()-new Date(p.joined))<30*86400000).slice(0,60)
     .forEach(p=>{
@@ -819,7 +830,7 @@ function needList(){
       const newest=ps.map(p=>p.joined).sort().pop();
       out.push({at:newest, dot:"warn", uid:ps[0].id, g:"airline", who:a, t:`${esc(a)}: ${ps.length} pilot${ps.length===1?"":"s"}, no roster yet, nobody has sent us one`,
         s:"The app can't read this airline yet — ask them for a screenshot of their roster page"}); }); }
-  (S.errors||[]).filter(b=>+b.pilots>=2).slice(0,20).forEach(b=>out.push({at:b.last_at, dot:"bad", g:"bug",
+  (S.errors||[]).filter(b=>+b.pilots>=2).slice(0,20).forEach(b=>out.push({at:b.last_at, dot:"bad", g:"bug", gk:bugKey(b), key:goneKey(...bugKey(b)),
     t:`A bug on ${num(b.pilots)} phones`, s:esc(String(b.msg).slice(0,110))}));
   out.sort((a,b)=>String(b.at).localeCompare(String(a.at)));
   return out;
@@ -835,11 +846,11 @@ function dayPicked(){ const R=trendRows(); return S.day || (R.length?String(R[R.
 async function dayPick(d){ S.day=d; S.days=S.days||{}; draw(); if(!S.days[d]){ S.days[d]=await tryRpc("admin_cr_day",{p_day:d},[])||[]; if(S.day===d) draw(); } }
 function dayStep(n){ const R=trendRows().map(r=>String(r.day).slice(0,10)), i=R.indexOf(dayPicked())+n; if(R[i]) dayPick(R[i]); }
 function dayHtml(){
-  if(S.chart!=="active" || S.missing.has("admin_cr_day")) return "";
+  if(!S.day || S.chart!=="active" || S.missing.has("admin_cr_day")) return "";      // only after a day is clicked: Today stays as it was (owner, 24 Dec)
   const d=dayPicked(), R=trendRows().map(r=>String(r.day).slice(0,10)), i=R.indexOf(d), L=(S.days||{})[d];
   const name=new Date(d+"T12:00:00Z").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});
   const hd=`<div class="dayhd"><button class="btn sm" aria-label="The day before" onclick="dayStep(-1)"${i<=0?" disabled":""}>‹</button><b>${esc(name)}</b><button class="btn sm" aria-label="The next day" onclick="dayStep(1)"${i>=R.length-1?" disabled":""}>›</button>
-    <span class="muted">${L?`${num(L.length)} ${L.length===1?"person":"people"}`:"Loading…"}</span></div>`;
+    <span class="muted">${L?`${num(L.length)} ${L.length===1?"person":"people"}`:"Loading…"}</span><button class="nix st" title="Close" aria-label="Close" onclick="S.day='';draw()">✕</button></div>`;
   if(!L) return hd;
   if(!L.length) return hd+`<div class="empty">Nobody that day.</div>`;
   return hd+`<div class="scroll daylist" style="max-height:330px">${L.map(p=>{ const did=p.did||{}, ks=Object.keys(did).filter(k=>DID_WORD[k]), seen=new Set();
@@ -874,6 +885,9 @@ function startOf(r){
     if(last("roster_source")){ const k=d(last("roster_source")).src; return ["Said their roster comes as "+(SRC_SAID[k]||k||"something else"), (SRC_ASK[k]||"Ask for one month").replace(/^./,x=>x.toUpperCase())]; }
     if(last("view")) return ["Opened Import and chose nothing","Ask how their roster reaches them"];
     return ["Signed up and never opened Import","Ask how their roster reaches them"]; };
+  const hf=ev.filter(e=>e.kind==="import_auto" && d(e).ok).pop();
+  if(hf && +d(hf).half>=3 && +d(hf).half>=+d(hf).flights*0.2 && !ev.some(e=>e.kind==="half_read_fixed" && e.at>hf.at))
+    return {k:"again", t:`Has a roster, but ${num(d(hf).half)} of ${num(d(hf).flights)} flights are missing an airport`, next:"Our reader misread the page. Copy it for Claude: the page is kept beside the roster", ways:[...ways], mins, at:hf.at};
   const has=+r.months>0||good.length>0, FAIL=/^(import_empty|ai_read_fail|ai_read_wrong|ai_closed)$/;
   if(has && !(z && after.some(e=>FAIL.test(e.kind)))) return {k:"in", t:good.length?(mins!=null&&mins<60*24?`Roster in ${mins<1?"within a minute":"after "+(mins<60?mins+" min":Math.round(mins/60)+" h")}`:"Roster in"):"Roster in", next:"", ways:[...ways], mins, at:z?z.at:lastGood};
   const [t,next]=words(); return {k:has?"again":(steps.some(e=>TRY.test(e.kind))?"stuck":"never"), t:has?"Has a roster, but the newest try failed. "+t:t, next, ways:[...ways], mins, at:z?z.at:r.last_at};
@@ -885,13 +899,13 @@ function startsHtml(){
   const A=startRows(); if(!A.length) return `<div class="empty">Nobody new.</div>`;
   const J=A.filter(x=>Date.now()-Date.parse(x.r.joined)<45*86400000), inn=J.filter(x=>x.s.k==="in"||x.s.k==="again"), quick=inn.map(x=>x.s.mins).filter(m=>m!=null).sort((a,b)=>a-b), med=quick.length?quick[Math.floor(quick.length/2)]:null;
   const ways=Object.keys(WAY_WORD).map(w=>{ const u=J.filter(x=>x.s.ways.includes(w)); return u.length?`<span><b>${num(u.filter(x=>x.s.k==="in"||x.s.k==="again").length)} of ${num(u.length)}</b> ${WAY_WORD[w]}</span>`:""; }).join("");
-  const rank={stuck:0,again:1,never:2,in:3}, show=A.filter(x=>x.s.k!=="in").sort((a,b)=>rank[a.s.k]-rank[b.s.k]||String(b.s.at).localeCompare(String(a.s.at))), fine=A.length-show.length;
+  const rank={stuck:0,again:1,never:2,in:3}, bad=A.filter(x=>x.s.k!=="in"), dn=needDone(), show=bad.filter(({r,s})=>!dn.has(startKey(r,s))).sort((a,b)=>rank[a.s.k]-rank[b.s.k]||String(b.s.at).localeCompare(String(a.s.at))), fine=A.length-bad.length;
   return `<div class="stsum"><span class="big"><b>${num(inn.length)} of ${num(J.length)}</b> who joined have a roster in${med!=null?`, half of them within ${med<1?"a minute":med<60?med+" min":Math.round(med/60)+" h"}`:""}</span>${ways}</div>
     ${show.length?`<div class="stl">${show.map(({r,s})=>{ const quiet=Date.now()-Date.parse(r.last_at||0)>3*86400000;
       return `<div class="str"><i class="dot ${s.k==="again"?"warn":"bad"}"></i><div class="stx"><b><a href="#" onclick="event.preventDefault();openPilot('${esc(r.user_id)}')">${esc(r.pilot)}</a> <span class="faint">${esc(r.airline)} · joined ${ago(r.joined)} · last here ${ago(r.last_at)}</span></b>
         <span>${esc(s.t)}.</span>${s.next?`<em>${esc(s.next)}.${quiet&&s.k!=="again"?" They have been away for days, so an email reaches them; a message in the app won't.":""}</em>`:""}</div>
-        <div class="stb">${+r.files?`<button class="btn sm primary" onclick="openPilot('${esc(r.user_id)}')">Their file${+r.files>1?"s ("+num(r.files)+")":""}</button>`:""}<button class="btn sm" onclick="copyCase('${esc(r.user_id)}',this)" title="Everything needed to find the fault, without the name or email">Copy for Claude</button></div></div>`; }).join("")}</div>`:`<div class="empty">Nobody is stuck.</div>`}
-    ${fine?`<div class="faint" style="font-size:12.5px;margin-top:10px">${num(fine)} more came through without trouble.</div>`:""}`;
+        <div class="stb">${+r.files?`<button class="btn sm primary" onclick="openPilot('${esc(r.user_id)}')">Their file${+r.files>1?"s ("+num(r.files)+")":""}</button>`:""}<button class="btn sm" onclick="copyCase('${esc(r.user_id)}',this)" title="Everything needed to find the fault, without the name or email">Copy for Claude</button>${crossBtn(startKey(r,s))}</div></div>`; }).join("")}</div>`:`<div class="empty">Nobody is stuck.</div>`}
+    ${fine?`<div class="faint" style="font-size:12.5px;margin-top:10px">${num(fine)} more came through without trouble.</div>`:""}${clearedNote(bad.length-show.length,"start")}`;
 }
 /* The case, ready to paste to Claude: what happened, in order. No name, no email, no staff number. */
 function caseText(id){
@@ -907,8 +921,8 @@ function failGroups(){
     const g=by[t]||(by[t]={t, n:0, who:new Map(), air:new Set(), tag:"", at:""}); g.n++; g.who.set(r.user_id,r.pilot); g.air.add(r.airline); if(tagNum(e.tag)>tagNum(g.tag)) g.tag=e.tag; if(String(e.at)>g.at) g.at=String(e.at); }));
   return Object.values(by).sort((a,b)=>b.who.size-a.who.size||b.n-a.n||b.at.localeCompare(a.at));
 }
-function failsHtml(){ const G=failGroups(); if(!G.length) return `<div class="empty">No failed imports${S.missing.has("admin_cr_starts")?" to show. Run SQL part 86.":"."}</div>`;
-  return `<div class="scroll whyt" style="max-height:360px"><table><thead><tr><th>What happened</th><th class="num">People</th><th class="num">Times</th><th>Airlines</th><th>Newest version it happened on</th><th class="num">Last</th></tr></thead><tbody>${G.map(g=>`<tr><td><b>${esc(g.t)}</b><br><span class="faint">${[...g.who].slice(0,4).map(([id,n])=>`<a href="#" onclick="event.preventDefault();openPilot('${esc(id)}')">${esc(n)}</a>`).join(", ")}</span></td><td class="num">${num(g.who.size)}</td><td class="num">${num(g.n)}</td><td>${esc([...g.air].join(", "))}</td><td>${esc(vlabel(g.tag))}</td><td class="num muted">${ago(g.at)}</td></tr>`).join("")}</tbody></table></div>`; }
+function failsHtml(){ const all=failGroups(), G=all.filter(g=>!isGone(...failKey(g))), nt=clearedNote(all.length-G.length,"fail"); if(!G.length) return nt?`<div class="empty">Nothing left on this list.</div>${nt}`: `<div class="empty">No failed imports${S.missing.has("admin_cr_starts")?" to show. Run SQL part 86.":"."}</div>`;
+  return `<div class="scroll whyt" style="max-height:360px"><table><thead><tr><th>What happened</th><th class="num">People</th><th class="num">Times</th><th>Airlines</th><th>Newest version it happened on</th><th class="num">Last</th><th></th></tr></thead><tbody>${G.map(g=>`<tr><td><b>${esc(g.t)}</b><br><span class="faint">${[...g.who].slice(0,4).map(([id,n])=>`<a href="#" onclick="event.preventDefault();openPilot('${esc(id)}')">${esc(n)}</a>`).join(", ")}</span></td><td class="num">${num(g.who.size)}</td><td class="num">${num(g.n)}</td><td>${esc([...g.air].join(", "))}</td><td>${esc(vlabel(g.tag))}</td><td class="num muted">${ago(g.at)}</td><td class="xc">${crossBtn(goneKey(...failKey(g)))}</td></tr>`).join("")}</tbody></table></div>${nt}`; }
 /* NEW THIS WEEK (12 Dec 2026): each newcomer once, with where they got to and
    whether you wrote to them (the welcome email, from this computer). */
 function newWeekHtml(){
@@ -949,12 +963,13 @@ function openBugs(){ S.bugOpen=null; setTab("usage"); setTimeout(()=>{ const h=d
 function bugsHtml(){
   /* Most pilots first (12 Dec 2026). A bug that the version most pilots are on has
      not hit is greyed: "newest" alone could be a version only the owner's phone has. */
-  const rows=(S.errors||[]).slice().sort((a,b)=>(+b.pilots||0)-(+a.pilots||0) || (+b.times||0)-(+a.times||0) || String(b.last_at).localeCompare(String(a.last_at)));
+  const all=(S.errors||[]), rows=all.filter(b=>!isGone(...bugKey(b))).sort((a,b)=>(+b.pilots||0)-(+a.pilots||0) || (+b.times||0)-(+a.times||0) || String(b.last_at).localeCompare(String(a.last_at)));
   const tc={}; (S.pilots||[]).forEach(p=>{ const t=tagNum(p.app_tag); if(t) tc[t]=(tc[t]||0)+1; });
   const newest=+Object.keys(tc).sort((a,b)=>tc[b]-tc[a]||b-a)[0]||0;      // the version most pilots are on
   const onNewest=b=>!newest || String(b.versions||"").split(/,\s*/).some(v=>tagNum(v)>=newest);
-  if(!rows.length) return `<div class="empty">No errors reported in 14 days.</div>`;
-  return `<div class="scroll" style="max-height:520px"><table><thead><tr><th>What went wrong</th><th class="num">Times</th><th class="num">Pilots</th><th>Versions</th><th class="num">Last</th></tr></thead><tbody>
+  const nt=clearedNote(all.length-rows.length,"bug");
+  if(!rows.length) return nt?`<div class="empty">Nothing left on this list.</div>${nt}`:`<div class="empty">No errors reported in 14 days.</div>`;
+  return `<div class="scroll" style="max-height:520px"><table><thead><tr><th>What went wrong</th><th class="num">Times</th><th class="num">Pilots</th><th>Versions</th><th class="num">Last</th><th></th></tr></thead><tbody>
     ${rows.map((b,i)=>{
       const open=S.bugOpen===i, note=bugNote(b.msg);
       // who hit it: from the recent events this page already holds
@@ -964,14 +979,14 @@ function bugsHtml(){
       <td class="bug"><b>${esc(b.msg)}</b><br><span class="faint" style="font-size:11.5px">${old?`<b style="font-family:var(--sans,inherit)">not seen on ${esc(vlabel("R"+newest))}, which most pilots have</b> · `:""}on ${esc(String(b.views||"").split(", ").map(v=>SCREEN_NAME[v]||v).join(", "))} · ${open?"hide":"tap for details"} ›</span></td>
       <td class="num">${num(b.times)}</td><td class="num">${+b.pilots?num(b.pilots):`<span class="faint">only you</span>`}</td>
       <td>${String(b.versions||"").split(", ").map(v=>`<span class="tag">${esc(vlabel(v))}</span>`).join(" ")}</td>
-      <td class="num muted">${ago(b.last_at)}</td></tr>
-      ${open?`<tr><td colspan="5"><div class="bugdet">
+      <td class="num muted">${ago(b.last_at)}</td><td class="xc">${crossBtn(goneKey(...bugKey(b)))}</td></tr>
+      ${open?`<tr><td colspan="6"><div class="bugdet">
         <p><b>What it means.</b> ${note?esc(note.what):"Not looked at yet. Send this row to Claude Code (the message and the line below) and it can find it."}</p>
         ${note&&note.fix?`<p><b>Fixed in ${esc(note.fix)}.</b> Pilots get it with that update.</p>`:""}
         <p><b>When.</b> First ${esc(new Date(b.first_at).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}))}, last ${esc(new Date(b.last_at).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}))} · ${num(b.times)} time${+b.times===1?"":"s"}</p>
         ${who.length?`<p><b>Who.</b> ${who.map(e=>`<a href="#" onclick="event.preventDefault();event.stopPropagation();openPilot('${esc(e.user_id)}')">${esc(e.pilot||"?")}</a>`).join(", ")}</p>`:`<p class="faint">Who: not in the last 300 events.</p>`}
         <p class="faint" style="font-size:11.5px">Where in the code: ${esc((b.sample&&b.sample.src)||"not given")}</p>
-      </div></td></tr>`:""}`; }).join("")}</tbody></table></div>`;
+      </div></td></tr>`:""}`; }).join("")}</tbody></table></div>${nt}`;
 }
 /* LOGBOOKS, FAMILY AND SLOW SCREENS (Alen, 23 Nov 2026: "show me those family
    accounts in control room. Show me who imported and has logbook running and how
@@ -1134,13 +1149,13 @@ function familyHtml(){
     <td class="num muted">${ago(f.made_at)}</td><td class="num muted">${f.last_look?ago(f.last_look):"–"}</td><td>${f.asks_shown?`<span class="tag good">shown</span>`:`<span class="faint">hidden</span>`}</td></tr>`).join("")}</tbody></table></div>`;
 }
 function slowHtml(){
-  const L=S.slow||[]; const sec=ms=>(Math.max(0,+ms||0)/1000).toFixed(1)+" s";
+  const all=S.slow||[], L=all.filter(b=>!isGone(...slowKey(b))), nt=clearedNote(all.length-L.length,"slow"); const sec=ms=>(Math.max(0,+ms||0)/1000).toFixed(1)+" s";
   if(S.missing.has("admin_cr_slow")) return `<div class="empty">Run SQL part 57 first.</div>`;
-  if(!L.length) return `<div class="empty">Nothing slow in 14 days.</div>`;
-  return `<div class="scroll" style="max-height:420px"><table><thead><tr><th>What</th><th class="num">Times</th><th class="num">Pilots</th><th class="num">Usually</th><th class="num">Worst</th><th>Versions</th><th class="num">Last</th></tr></thead><tbody>
+  if(!L.length) return nt?`<div class="empty">Nothing left on this list.</div>${nt}`:`<div class="empty">Nothing slow in 14 days.</div>`;
+  return `<div class="scroll" style="max-height:420px"><table><thead><tr><th>What</th><th class="num">Times</th><th class="num">Pilots</th><th class="num">Usually</th><th class="num">Worst</th><th>Versions</th><th class="num">Last</th><th></th></tr></thead><tbody>
   ${L.map((b,i)=>{ const open=S.slowOpen===i, who=Array.isArray(b.who)?b.who:[]; return `<tr class="bugrow" style="cursor:pointer" aria-expanded="${open}" onclick="S.slowOpen=(S.slowOpen===${i}?null:${i});draw()"><td><b>${esc(b.what)}</b></td><td class="num">${num(b.times)}</td><td class="num">${num(b.pilots)}</td><td class="num">${sec(b.typical_ms)}</td><td class="num">${sec(b.worst_ms)}</td>
-    <td>${String(b.versions||"").split(", ").filter(Boolean).map(v=>`<span class="tag">${esc(vlabel(v))}</span>`).join(" ")}</td><td class="num muted">${ago(b.last_at)}</td></tr>
-    ${open?`<tr><td colspan="7"><div class="bugdet">${who.map(w=>`<p><a href="#" onclick="event.preventDefault();event.stopPropagation();openPilot('${esc(w.id)}')">${esc(w.pilot)}</a> <span class="faint">worst ${sec(w.worst)}, ${num(w.times)} time${+w.times===1?"":"s"}${w.roster?" · "+esc(w.roster)+" duties":""}${w.log&&+w.log?" · "+esc(w.log)+" logbook entries":""} on the phone</span></p>`).join("")||`<p class="faint">Not known.</p>`}</div></td></tr>`:""}`; }).join("")}</tbody></table></div>`;
+    <td>${String(b.versions||"").split(", ").filter(Boolean).map(v=>`<span class="tag">${esc(vlabel(v))}</span>`).join(" ")}</td><td class="num muted">${ago(b.last_at)}</td><td class="xc">${crossBtn(goneKey(...slowKey(b)))}</td></tr>
+    ${open?`<tr><td colspan="8"><div class="bugdet">${who.map(w=>`<p><a href="#" onclick="event.preventDefault();event.stopPropagation();openPilot('${esc(w.id)}')">${esc(w.pilot)}</a> <span class="faint">worst ${sec(w.worst)}, ${num(w.times)} time${+w.times===1?"":"s"}${w.roster?" · "+esc(w.roster)+" duties":""}${w.log&&+w.log?" · "+esc(w.log)+" logbook entries":""} on the phone</span></p>`).join("")||`<p class="faint">Not known.</p>`}</div></td></tr>`:""}`; }).join("")}</tbody></table></div>${nt}`;
 }
 function funnelHtml(){
   const rows=S.funnel||[]; if(!rows.length) return `<div class="empty">No data yet.</div>`;
@@ -2282,6 +2297,8 @@ function rosterBlockHtml(P){
   const byDay={}; duties.forEach(e=>{ const d=String(e.date||""); if(d.slice(0,7)===mo.month) (byDay[+d.slice(8,10)] ||= []).push(e); });
   const unknown=[...new Set(duties.filter(e=>e.type==="unknown").map(e=>e.code).filter(Boolean))];
   const flights=duties.filter(e=>e.type==="flight").length, offs=duties.filter(e=>e.type==="off").length;
+  /* Read, but not right (24 Dec 2026: a captain's month said "every day read" with 34 of 42 flights missing an airport) */
+  const half=duties.filter(e=>e.type==="flight" && (!e.from || !e.to)).length;
   const page=pageFor(P, mo.month), rep=page && (P.rep||{})[page.id];
   if(page && !rep) loadPage(P, page);
   /* The file the AI read for this month, kept 30 days (SQL part 84). Shown in place of the airline's
@@ -2307,7 +2324,7 @@ function rosterBlockHtml(P){
   const D=daysListHtml(all.filter(e=>e && (String(e.date||"").slice(0,7)===mo.month || (e.arrdate||"").slice(0,7)===mo.month)), mo.month, (P.info||{}).airline);
   const leftAi = !af ? "" : !afd || afd.loading ? `<div class="empty">Loading the file…</div>` : afd.err ? `<div class="empty">${esc(afd.err)}</div>`
     : /^image\//.test(afd.mime) ? `<img src="${esc(afd.url)}" alt="The file the AI read">` : `<iframe title="The file the AI read" src="${esc(afd.url)}"></iframe>`;
-  const left = af ? leftAi : !page ? `<div class="empty">No page kept for this month.<br><span style="font-size:12.5px">Imported another way (pasted, a file or by hand), or before pages were kept.</span></div>`
+  const left = af ? leftAi : !page ? `<div class="empty">No page kept for this month.<br><span style="font-size:12.5px">Brought in from a file, pasted text or by hand. From version R240 a file or pasted text is kept too, month by month.</span></div>`
     : !rep || rep.loading ? `<div class="empty">Loading their page…</div>`
     : rep.err ? `<div class="empty">${esc(rep.err)}</div>`
     : rep.image ? `<img src="${esc(rep.image)}" alt="The roster page as their airline showed it">`
@@ -2319,7 +2336,8 @@ function rosterBlockHtml(P){
       <button class="btn sm" onclick="pilotMonth(-1)"${(P.mi||0)<=0?" disabled":""}>Newer ›</button>
       <span class="muted" style="font-size:12.5px">${num(flights)} flights · ${num(offs)} days off · ${num(duties.length)} duties${mo.updated_at?" · imported "+ago(mo.updated_at):""}</span>
       ${unknown.length?`<span class="tag bad">${num(unknown.length)} unknown: ${esc(unknown.join(", "))}</span>`:""}
-      ${D.blank?`<span class="tag warn">${num(D.blank)} empty</span>`:`<span class="tag good">every day read</span>`}</div>
+      ${half?`<span class="tag bad">${num(half)} of ${num(flights)} flights missing an airport</span>`:""}
+      ${D.blank?`<span class="tag warn">${num(D.blank)} empty</span>`:half?"":`<span class="tag good">every day read</span>`}</div>
     <div class="cmp">
       <div class="cmpc">${af ? `<div class="cmpt">The file the AI read <span class="faint">· ${esc(af.mime==="application/pdf"?"PDF":"picture")}${af.name?" "+esc(af.name):""} · ${ago(af.at)}</span>
           ${afd && afd.url ? `<a class="btn sm" href="${esc(afd.url)}" target="_blank" rel="noopener">Open large</a>` : ""}</div>
@@ -2728,13 +2746,13 @@ document.addEventListener("keydown", e=>{ if(e.key!=="Escape") return;
 const TABS=[["today","Today"],["pilots","Pilots"],["rosters","Rosters & codes"],["messages","Messages"],["requests","Requests"],["logbook","Logbooks"],["family","Family"],["check","Data check"],["ai","AI"],["usage","Bugs & usage"],["walk","Walk the app"]];
 function tabCount(k){
   try{
-    if(k==="today"){ const d=needDone(); return new Set(needList().filter(n=>!d.has(needKey(n))).map(n=>n.g||n.t)).size; }
+    if(k==="today"){ const d=needDone(); return new Set(needList().filter(n=>!needGone(n,d)).map(n=>n.g||n.t)).size; }
     if(k==="pilots") return gapTodo().length;
     if(k==="rosters") return (S.codes||[]).filter(c=>!c.named_type && !notACode(c.airline,c) && !(S.sugg||[]).some(s=>s.airline===c.airline&&s.code===c.code)).length + (S.sugg||[]).length + (S.hotels||[]).filter(h=>h.status==="pending").length;
     if(k==="requests") return (S.requests||[]).filter(r=>r.status==="new").length + (S.lbhelp||[]).filter(lbOpen).length;
     if(k==="check") return checkGroups().length + crewWait().length + logChkGroups().filter(g=>!g.rows.every(r=>r.told_at)).length;
     if(k==="logbook") return (S.logbooks||[]).filter(l=>lbState(l)[0]==="Import failed").length;
-    if(k==="usage") return (S.errors||[]).filter(b=>+b.pilots>=2).length;
+    if(k==="usage") return (S.errors||[]).filter(b=>+b.pilots>=2 && !isGone(...bugKey(b))).length;
   }catch(e){}
   return 0;
 }
