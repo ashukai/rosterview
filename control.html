@@ -558,22 +558,18 @@ function draw(){
       <span class="muted">${esc(sqlPartsNeeded())}</span></div>`:""}
     <div class="grid">
       ${S.tab==="today"?`
-      <div class="c7 col">
-      <section class="card" aria-labelledby="hTrend"><h2 id="hTrend">${({active:"Active pilots per day",total:"Pilots in total",totalcc:"Cabin crew in total",signups:"Sign-ups per day",errors:"Errors per day",imports:"Roster imports per day"})[S.chart]}</h2>
+      <section class="card c12" aria-labelledby="hGoal"><h2 id="hGoal">The goal: ${num(GOAL.users)} users and ${num(GOAL.paying)} paying by ${new Date(GOAL.by+"T12:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"})}</h2>
+        <div class="cap">Where we are, and the pace it takes from here</div>${goalHtml()}</section>
+      <section class="card c5" aria-labelledby="hKpi"><h2 id="hKpi">Right now</h2><div class="cap">${S.loadedAt?"Updated "+hhmm(S.loadedAt):""}${DEMO?" · made-up data":""}</div>${kpiHtml()}</section>
+      <section class="card c7" aria-labelledby="hNeed"><h2 id="hNeed">Needs you</h2><div class="cap">Things a pilot is stuck on, newest first</div>${needHtml()}</section>
+      <section class="card c7" aria-labelledby="hTrend"><h2 id="hTrend">${({active:"Active pilots per day",total:"Pilots in total",totalcc:"Cabin crew in total",signups:"Sign-ups per day",errors:"Errors per day",imports:"Roster imports per day"})[S.chart]}</h2>
         <div class="cap">Every day since the first sign-up${trendRows().length?" · "+trendRows().length+" days":""}</div>
         <div class="tabs" role="tablist">${[["active","Active pilots"],["total","Total pilots"],["totalcc","Total cabin crew"],["signups","Sign-ups"],["imports","Roster imports"],["errors","Errors"]].map(([k,l])=>
           `<button role="tab" aria-selected="${S.chart===k}" class="${S.chart===k?"on":""}" onclick="S.chart='${k}';draw()">${l}</button>`).join("")}</div>
         <div class="chart" id="trend">${trendSvg()}</div>${dayHtml()}</section>
-      <section class="card" aria-labelledby="hKpi"><h2 id="hKpi">Right now</h2><div class="cap">${S.loadedAt?"Updated "+hhmm(S.loadedAt):""}${DEMO?" · made-up data":""}</div>${kpiHtml()}</section>
-      </div>
-      <div class="c5 col">
-      <section class="card" aria-labelledby="hNeed"><h2 id="hNeed">Needs you</h2><div class="cap">Things a pilot is stuck on, newest first</div>${needHtml()}</section>
-      </div>
       <section class="card c5" aria-labelledby="hAir"><h2 id="hAir">Airlines</h2><div class="cap">Is each airline working? Click one for its pilots</div>${airlinesHtml()}</section>
       <section class="card c7" aria-labelledby="hNew"><h2 id="hNew">New this week</h2><div class="cap">Everyone who joined in the last 7 days, and how far they got</div>${newWeekHtml()}</section>
             <section class="card c5" aria-labelledby="hFun"><h2 id="hFun">How far pilots get</h2><div class="cap">Every pilot, from signing up onwards</div>${funnelHtml()}</section>
-      <section class="card c12" aria-labelledby="hGoal"><h2 id="hGoal">The goal: ${num(GOAL.users)} users and ${num(GOAL.paying)} paying by ${new Date(GOAL.by+"T12:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"})}</h2>
-        <div class="cap">Where we are, and the pace it takes from here</div>${goalHtml()}</section>
       <section class="card c12" aria-labelledby="hFeed"><h2 id="hFeed">Activity</h2><div class="cap">What pilots did, newest first. Screens opened are not listed</div>${feedHtml()}</section>
 `:""}
       ${S.tab==="pilots"?`
@@ -857,8 +853,8 @@ function dayPicked(){ const R=trendRows(); return S.day || (R.length?String(R[R.
 async function dayPick(d){ S.day=d; S.days=S.days||{}; draw(); if(!S.days[d]){ S.days[d]=await tryRpc("admin_cr_day",{p_day:d},[])||[]; if(S.day===d) draw(); } }
 function dayStep(n){ const R=trendRows().map(r=>String(r.day).slice(0,10)), i=R.indexOf(dayPicked())+n; if(R[i]) dayPick(R[i]); }
 function dayHtml(){
-  /* TODAY'S SHAPE IS THE OWNER'S (24 Dec 2026): left the active pilots per day, under it that day's people and what
-     they did in small letters, then Right now; right the problems. Don't move them. */
+  /* TODAY'S SHAPE IS THE OWNER'S, the page of 22 Dec 2026 (commit 2f208e1): the goal on top; Right now left, Needs you
+     right; the chart left (this list under it), Airlines right; New this week, How far pilots get; Activity last. Don't move them. */
   if(S.chart!=="active" || S.missing.has("admin_cr_day")) return "";
   const d=dayPicked(), R=trendRows().map(r=>String(r.day).slice(0,10)), i=R.indexOf(d), L=(S.days||{})[d];
   const name=new Date(d+"T12:00:00Z").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});
