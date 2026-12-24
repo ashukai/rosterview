@@ -2009,11 +2009,11 @@ function lbDlvHtml(uid){
   const h=Math.round(+d.block_min||0), cls={waiting:"warn", added:"good", undone:"bad"}[d.status]||"";
   return `<br><span class="tag ${cls}">We put one in: ${esc(DLV_WORD[d.status]||d.status)}</span> <span class="faint">${num(+d.n||0)} entries · ${num(Math.floor(h/60))}:${String(h%60).padStart(2,"0")} · sent ${ago(d.created_at)}${d.done_at&&d.status!=="waiting"?" · "+ago(d.done_at):""}</span>`;
 }
-const DLV_WORD={waiting:"waiting for their next open", added:"in their logbook", undone:"they took it out", cancelled:"replaced"};
+const DLV_WORD={waiting:"waiting for their next open", added:"in their app", undone:"they took it out", cancelled:"replaced"};
 function dlvLine(uid){
   const d=(S.dlv||[]).find(x=>x.user_id===uid); if(!d) return "";
   const h=Math.round(+d.block_min||0);
-  return `<span class="faint">Sent ${ago(d.created_at)}: ${num(+d.n||0)} entries · ${num(Math.floor(h/60))}:${String(h%60).padStart(2,"0")} — <b>${esc(DLV_WORD[d.status]||d.status)}</b>${d.done_at?" "+ago(d.done_at):""}</span>`;
+  return `<span class="faint">Sent ${ago(d.created_at)}: ${d.note==="roster"||!h?`${num(+d.n||0)} flights`:`${num(+d.n||0)} entries · ${num(Math.floor(h/60))}:${String(h%60).padStart(2,"0")}`} — <b>${esc(DLV_WORD[d.status]||d.status)}</b>${d.done_at?" "+ago(d.done_at):""}</span>`;
 }
 function pickDeliver(helpId, uid){
   const inp=document.createElement("input"); inp.type="file"; inp.accept=".json,application/json";
@@ -2461,7 +2461,7 @@ function rosterOdd(P){ return (P&&P.months||[]).some(mo=>{ const f=(Array.isArra
 function mailKindFor(P){
   const i=P.info||{}, was=mailSent(P.id);
   // they wrote back with their file: thank them, and once a corrected roster was put in, say so (24 Dec 2026)
-  if(was && was.kind==="thanks") return (S.dlv||[]).some(d=>d.user_id===P.id) ? "done" : "thanks";
+  if(was && was.kind==="thanks") return (S.dlv||[]).some(d=>d.user_id===P.id && d.status==="added") ? "done" : "thanks";      // still waiting for their phone: not yet true
   if(was && (was.kind==="fixed"||was.kind==="working") && rosterOdd(P)) return "thanks";
   if(rosterOdd(P)) return FIXED_IN[String(i.airline||"").toUpperCase()] ? "fixed" : "working";
   if(+i.months>0 || (P.months||[]).length) return "welcome";
@@ -2762,6 +2762,8 @@ async function setFounder(id, on){
 }
 
 /* ---------- one pilot ---------- */
+/* The month to open on: this one, or the nearest before it. Newest first, a licence date in 2035 read as a duty opened first (24 Dec 2026). */
+function nowMonthAt(ms){ const now=new Date().toLocaleDateString("sv").slice(0,7); const i=(ms||[]).findIndex(m=>m && m.month<=now); return i<0 ? Math.max(0,(ms||[]).length-1) : i; }
 async function openPilot(id){
   if(!id) return;
   S.pilot={id, info:null, events:null}; draw();
@@ -2779,7 +2781,7 @@ async function openPilot(id){
       const [info,events,months,pages]=await Promise.all([tryRpc("admin_cr_pilot",{p_id:id},[]), tryRpc("admin_cr_events",{p_user:id,p_limit:300},[]),
         tryRpc("admin_roster",{p_user:id, p_month:null},[]), tryRpc("admin_pages_for",{p_user:id},[])]);
       S.pilot.info=(info||[])[0]||{}; S.pilot.events=events||[];
-      S.pilot.months=months||[]; S.pilot.pages=pages||[]; S.pilot.mi=0;
+      S.pilot.months=months||[]; S.pilot.pages=pages||[]; S.pilot.mi=nowMonthAt(S.pilot.months);
       S.pilot.flags=Object.fromEntries((await tryRpc("admin_pilot_flags",{p_user:id},[])||[]).map(f=>[f.key,!!f.value]));
       S.pilot.lsum=await tryRpc("admin_logbook_summary",{p_user:id},null);
     }
@@ -2818,7 +2820,7 @@ function drawSide(){
         <button class="btn sm${(P.flags||{}).founder?" primary":""}" onclick="toggleFounder('${esc(P.id)}')" title="Free for life once Pro exists">${(P.flags||{}).founder?"★ Founder pilot · free for life":"☆ Make founder"}</button>
         <span class="faint" style="font-size:12px">${(m=>m?`Copied for them ${ago(m.at)}`:(i.email?"Asks how you can help":"No email on this account"))(mailSent(P.id))}</span></div>${crewLineHtml(P.id)}`);
   const mo=(P.months||[])[P.mi||0], pg=mo&&pageFor(P,mo.month), rp=pg&&(P.rep||{})[pg.id];
-  const key=[P.id, P.mi||0, (P.months||[]).length, mo?mo.updated_at||"":"", pg?pg.id:"", rp?(rp.loading?"l":rp.err?"e":"y"):"n", (P.events||[]).length,
+  const key=[P.id, P.mi||0, (P.months||[]).length, ((S.dlv||[]).find(d=>d.user_id===P.id)||{}).status||"", mo?mo.updated_at||"":"", pg?pg.id:"", rp?(rp.loading?"l":rp.err?"e":"y"):"n", (P.events||[]).length,
     P.aif==null?"-":P.aif.map(f=>f.id+(f.why||"")).join(","), Object.keys(P.aiData||{}).map(k=>k+":"+(P.aiData[k].url?"y":P.aiData[k].err?"e":"l")).join(","),
     mo&&Array.isArray(mo.data)?mo.data.filter(e=>e&&e.src==="ai").length:0].join("|");
   const r=$("#pRoster");
