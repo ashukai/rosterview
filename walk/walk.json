@@ -1,6 +1,6 @@
 {
- "made": "2026-12-24T11:03:48.291Z",
- "app": "cf2a67e8af84",
+ "made": "2026-12-24T12:09:26.180Z",
+ "app": "d0025eff9a13",
  "tag": "R240",
  "w": 393,
  "h": 852,
@@ -220,32 +220,18 @@
   {
    "img": "frames/18.jpg",
    "chapter": "Using it",
-   "title": "Pops up: Plan a dinner",
-   "note": "The app opened this on its own after “Crew”.",
-   "press": "Later",
-   "tap": {
-    "x": 16,
-    "y": 780,
-    "w": 361,
-    "h": 52
-   },
-   "auto": true
-  },
-  {
-   "img": "frames/19.jpg",
-   "chapter": "Using it",
    "title": "Crew",
    "note": "New in R209: who lands at or leaves your base airports.",
    "press": "Who’s at HND · NRT",
    "tap": {
     "x": 12,
-    "y": 298,
+    "y": 366,
     "w": 369,
-    "h": 74
+    "h": 62
    }
   },
   {
-   "img": "frames/20.jpg",
+   "img": "frames/19.jpg",
    "chapter": "Using it",
    "title": "Who’s at the airport",
    "note": "Made-up colleagues. Landing and taking off at HND and NRT, today; the arrows move a day.",
@@ -258,7 +244,7 @@
    }
   },
   {
-   "img": "frames/21.jpg",
+   "img": "frames/20.jpg",
    "chapter": "Using it",
    "title": "Swap",
    "note": "",
@@ -271,7 +257,7 @@
    }
   },
   {
-   "img": "frames/22.jpg",
+   "img": "frames/21.jpg",
    "chapter": "Using it",
    "title": "Profile & settings",
    "note": "",
@@ -284,7 +270,7 @@
    }
   },
   {
-   "img": "frames/23.jpg",
+   "img": "frames/22.jpg",
    "chapter": "Next time",
    "title": "Opening the app again",
    "note": "The next launch, same phone.",
@@ -292,7 +278,7 @@
    "tap": null
   },
   {
-   "img": "frames/24.jpg",
+   "img": "frames/23.jpg",
    "chapter": "Next time",
    "title": "After the update: What’s new",
    "note": "Shown once to every pilot after the update to R209. The watch pictures and the watch line show on phones with the new build (61).",
@@ -300,7 +286,7 @@
    "tap": null
   },
   {
-   "img": "frames/25.jpg",
+   "img": "frames/24.jpg",
    "chapter": "Next time",
    "title": "Signed out: the sign-in page",
    "note": "What a pilot sees after signing out, or on a new phone with an account already.",
@@ -308,7 +294,7 @@
    "tap": null
   },
   {
-   "img": "frames/26.jpg",
+   "img": "frames/25.jpg",
    "chapter": "Look around first",
    "title": "A new phone: welcome",
    "note": "Same app, a pilot who wants to see it before signing up.",
@@ -321,7 +307,7 @@
    }
   },
   {
-   "img": "frames/27.jpg",
+   "img": "frames/26.jpg",
    "chapter": "Look around first",
    "title": "Welcome 2 of 4",
    "note": "",
@@ -334,7 +320,7 @@
    }
   },
   {
-   "img": "frames/28.jpg",
+   "img": "frames/27.jpg",
    "chapter": "Look around first",
    "title": "Welcome 3 of 4",
    "note": "",
@@ -347,7 +333,7 @@
    }
   },
   {
-   "img": "frames/29.jpg",
+   "img": "frames/28.jpg",
    "chapter": "Look around first",
    "title": "Welcome 4 of 4",
    "note": "",
@@ -360,7 +346,7 @@
    }
   },
   {
-   "img": "frames/30.jpg",
+   "img": "frames/29.jpg",
    "chapter": "Look around first",
    "title": "The sample month",
    "note": "A made-up roster. Nothing is saved.",
@@ -373,20 +359,20 @@
    }
   },
   {
-   "img": "frames/31.jpg",
+   "img": "frames/30.jpg",
    "chapter": "Look around first",
    "title": "Sample crew",
    "note": "",
    "press": "A colleague",
    "tap": {
     "x": 27,
-    "y": 616,
+    "y": 600,
     "w": 339,
     "h": 77
    }
   },
   {
-   "img": "frames/32.jpg",
+   "img": "frames/31.jpg",
    "chapter": "Look around first",
    "title": "A colleague’s month",
    "note": "",
@@ -399,7 +385,7 @@
    }
   },
   {
-   "img": "frames/33.jpg",
+   "img": "frames/32.jpg",
    "chapter": "Look around first",
    "title": "Their trip at a glance",
    "note": "Item 21 on the board: when they leave, where they stay, when they’re back — and your days beside theirs.",
@@ -412,7 +398,7 @@
    }
   },
   {
-   "img": "frames/34.jpg",
+   "img": "frames/33.jpg",
    "chapter": "Look around first",
    "title": "Their List",
    "note": "Item 21: only the edge times — when they leave and when they land back.",
@@ -420,7 +406,7 @@
    "tap": null
   },
   {
-   "img": "frames/35.jpg",
+   "img": "frames/34.jpg",
    "chapter": "Look around first",
    "title": "Ready: create the account",
    "note": "From the sample straight to sign-up.",
