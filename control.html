@@ -62,16 +62,17 @@ header .ver b{font-weight:800; color:var(--ink)} header .ver b.nx{color:var(--wa
 .card .cap{font-size:13px; line-height:1.45; color:var(--sub); margin-bottom:14px; max-width:110ch}
 .grid{grid-auto-flow:row dense}
 .c3{grid-column:span 3} .c4{grid-column:span 4} .c5{grid-column:span 5} .c6{grid-column:span 6} .c7{grid-column:span 7} .c8{grid-column:span 8} .c12{grid-column:span 12}
-@media (max-width:1100px){ .c3,.c4,.c5{grid-column:span 6} .c7,.c8{grid-column:span 12} }
+@media (max-width:1100px){ .c3,.c4,.c5{grid-column:span 6} .c7,.c8,.c5.col{grid-column:span 12} }
 @media (max-width:720px){ .wrap{padding:14px 16px 40px} .c3,.c4,.c5,.c6,.c7,.c8{grid-column:span 12} }
 
 /* the numbers */
+.col .kpis{grid-template-columns:repeat(3,minmax(0,1fr))!important}
 .kpis{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px}
 .kpi{padding:12px 14px; border-radius:12px; background:var(--fill); min-width:0}
 .kpi b{display:block; font-size:28px; font-weight:800; letter-spacing:-.8px; line-height:1.1; font-variant-numeric:tabular-nums}
 .kpi span{display:flex; align-items:center; gap:6px; margin-top:4px; font-size:13px; font-weight:650; color:var(--sub)}
 .kpi.bad b{color:var(--bad-ink)}
-@media (max-width:720px){ .kpis{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width:720px){ .col .kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important} }
 
 /* the app, first screen to last */
 .map{display:flex; flex-direction:column; gap:2px}
@@ -153,6 +154,8 @@ button.kpi.tapk:hover{outline:2px solid var(--line)}
 .dayhd{display:flex; align-items:center; gap:8px; margin:14px 0 6px; padding-top:12px; border-top:1px solid var(--line)} .dayhd b{min-width:190px; text-align:center}
 .dayp{display:grid; grid-template-columns:minmax(120px,auto) auto 1fr auto; gap:10px; align-items:center; width:100%; min-height:40px; padding:5px 8px; border:none; border-radius:9px; background:none; text-align:left; cursor:pointer; font-size:13.5px} .dayp:hover{background:var(--fill)}
 .dayp .who{font-weight:700; white-space:nowrap} .dayp time{color:var(--sub); font-size:12.5px; font-variant-numeric:tabular-nums} .did{display:flex; flex-wrap:wrap; gap:4px; min-width:0} .did i{font-style:normal; font-size:12px; padding:1px 7px; border-radius:20px; background:var(--fill); color:var(--sub); white-space:nowrap} .did i.bad{color:var(--bad-ink); background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.col{display:flex; flex-direction:column; gap:14px; min-width:0}
+.daylist .dayp{min-height:30px; padding:2px 8px; font-size:12.5px} .daylist .did i{font-size:11.5px} .daylist .dayp time{font-size:11.5px}
 .stsum{display:flex; flex-wrap:wrap; gap:6px 22px; align-items:baseline; font-size:13px; color:var(--sub); margin-bottom:12px} .stsum b{color:var(--ink)} .stsum .big{font-size:16px} .stsum .big b{font-size:20px; letter-spacing:-.4px}
 .whyt a{color:inherit; text-decoration-color:var(--line)} .str{display:flex; gap:12px; align-items:flex-start; padding:12px 0; border-top:1px solid var(--line)} .str>.dot{margin-top:7px} .stx{flex:1; min-width:0; font-size:14px} .stx>b,.stx>span,.stx>em{display:block} .stx .faint{font-weight:500; font-size:12.5px} .stx em{font-style:normal; color:var(--sub); font-size:13px} .stx a{color:inherit} .stb{display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end}
 .kept{border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin:0 0 14px} .kept>b{margin-right:8px} .kept>.faint{font-size:12.5px} .keptf{margin-top:8px; font-size:13.5px} .keptf .bad{color:var(--bad-ink)} .keptf img,.keptf iframe{width:100%; max-width:820px; margin-top:8px; border:1px solid var(--line); border-radius:8px; background:#fff} .keptf iframe{height:640px}
@@ -263,8 +266,6 @@ body.pilot-open::after{content:""; position:fixed; inset:0; background:rgba(5,8,
   .autoprev{padding:10px 12px; border-radius:10px; background:var(--fill); font-size:13.5px; line-height:1.45}
   .autoprev .faint{font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; margin-bottom:4px}
   .msgr{margin-top:8px; padding:8px 10px; border-radius:10px; background:color-mix(in srgb, var(--accent, #4aa3d6) 10%, transparent); display:flex; flex-direction:column; gap:8px}
-.unkstrip{margin:0 0 14px; padding:10px 12px; border-radius:12px; background:color-mix(in srgb, #e5484d 8%, var(--card, #fff)); border:1px solid color-mix(in srgb, #e5484d 25%, transparent)}
-.unkstrip>b{display:block; font-size:12.5px; margin-bottom:6px}
 .unkrow{display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:4px}
 .msgc.grp{margin:4px 0 14px; padding:12px 14px; border-radius:12px; background:var(--fill)}
 .ni{position:relative; padding-right:34px}
@@ -551,18 +552,22 @@ function draw(){
       <span class="muted">${esc(sqlPartsNeeded())}</span></div>`:""}
     <div class="grid">
       ${S.tab==="today"?`
-      <section class="card c12" aria-labelledby="hGoal"><h2 id="hGoal">The goal: ${num(GOAL.users)} users and ${num(GOAL.paying)} paying by ${new Date(GOAL.by+"T12:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"})}</h2>
-        <div class="cap">Where we are, and the pace it takes from here</div>${goalHtml()}</section>
-      <section class="card c5" aria-labelledby="hKpi"><h2 id="hKpi">Right now</h2><div class="cap">${S.loadedAt?"Updated "+hhmm(S.loadedAt):""}${DEMO?" · made-up data":""}</div>${kpiHtml()}</section>
-      <section class="card c7" aria-labelledby="hNeed"><h2 id="hNeed">Needs you</h2><div class="cap">Things a pilot is stuck on, newest first</div>${needHtml()}</section>
-      <section class="card c7" aria-labelledby="hTrend"><h2 id="hTrend">${({active:"Active pilots per day",total:"Pilots in total",totalcc:"Cabin crew in total",signups:"Sign-ups per day",errors:"Errors per day",imports:"Roster imports per day"})[S.chart]}</h2>
+      <div class="c7 col">
+      <section class="card" aria-labelledby="hTrend"><h2 id="hTrend">${({active:"Active pilots per day",total:"Pilots in total",totalcc:"Cabin crew in total",signups:"Sign-ups per day",errors:"Errors per day",imports:"Roster imports per day"})[S.chart]}</h2>
         <div class="cap">Every day since the first sign-up${trendRows().length?" · "+trendRows().length+" days":""}</div>
         <div class="tabs" role="tablist">${[["active","Active pilots"],["total","Total pilots"],["totalcc","Total cabin crew"],["signups","Sign-ups"],["imports","Roster imports"],["errors","Errors"]].map(([k,l])=>
           `<button role="tab" aria-selected="${S.chart===k}" class="${S.chart===k?"on":""}" onclick="S.chart='${k}';draw()">${l}</button>`).join("")}</div>
         <div class="chart" id="trend">${trendSvg()}</div>${dayHtml()}</section>
+      <section class="card" aria-labelledby="hKpi"><h2 id="hKpi">Right now</h2><div class="cap">${S.loadedAt?"Updated "+hhmm(S.loadedAt):""}${DEMO?" · made-up data":""}</div>${kpiHtml()}</section>
+      </div>
+      <div class="c5 col">
+      <section class="card" aria-labelledby="hNeed"><h2 id="hNeed">Needs you</h2><div class="cap">Things a pilot is stuck on, newest first</div>${needHtml()}</section>
+      </div>
       <section class="card c5" aria-labelledby="hAir"><h2 id="hAir">Airlines</h2><div class="cap">Is each airline working? Click one for its pilots</div>${airlinesHtml()}</section>
       <section class="card c7" aria-labelledby="hNew"><h2 id="hNew">New this week</h2><div class="cap">Everyone who joined in the last 7 days, and how far they got</div>${newWeekHtml()}</section>
             <section class="card c5" aria-labelledby="hFun"><h2 id="hFun">How far pilots get</h2><div class="cap">Every pilot, from signing up onwards</div>${funnelHtml()}</section>
+      <section class="card c12" aria-labelledby="hGoal"><h2 id="hGoal">The goal: ${num(GOAL.users)} users and ${num(GOAL.paying)} paying by ${new Date(GOAL.by+"T12:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"})}</h2>
+        <div class="cap">Where we are, and the pace it takes from here</div>${goalHtml()}</section>
       <section class="card c12" aria-labelledby="hFeed"><h2 id="hFeed">Activity</h2><div class="cap">What pilots did, newest first. Screens opened are not listed</div>${feedHtml()}</section>
 `:""}
       ${S.tab==="pilots"?`
@@ -575,8 +580,8 @@ function draw(){
       ${S.tab==="rosters"?`
       <section class="card c12" aria-labelledby="hImp"><h2 id="hImp">Imports</h2>
         <div class="cap">Every roster brought in, newest first. Blank days are days the page had and the app read nothing for. Click one to see the original beside what was read.</div>${importsHtml()}</section>
-      <section class="card c12" aria-labelledby="hCodes"><h2 id="hCodes">Duty codes to name</h2>
-        <div class="cap">Codes on pilots' rosters that have no name yet. Choose what kind of day it is (that sets the colour on the calendar) and type the name. Save, and every pilot at that airline gets it the next time the app opens.</div>${codesHtml()}</section>
+      <section class="card c12" aria-labelledby="hCodes"><h2 id="hCodes">Names for duty codes</h2>
+        <div class="cap">Pilots see the code as their airline prints it. A name here is optional: choose the kind of day, type the name, and every pilot at that airline gets it.</div><details${S.codesOpen?" open":""} ontoggle="S.codesOpen=this.open"><summary>Show the codes</summary>${codesHtml()}</details></section>
       <section class="card c12" aria-labelledby="hHot"><h2 id="hHot">Crew hotels</h2>
         <div class="cap">Hotels pilots entered on their own layovers and chose to share. Approve one and every pilot at that airline sees it on that layover. Yours are approved as you add them.</div>${hotelsHtml()}</section>
       <section class="card c12" aria-labelledby="hStart"><h2 id="hStart">Who could not get their roster in</h2>
@@ -790,7 +795,7 @@ function needHtml(){
       <button class="nix" title="Clear these ${num(G.items.length)}" aria-label="Clear these" onclick='event.stopPropagation();needClear(${esc(JSON.stringify(keys))})'>✕</button></div>
       ${open?`<div class="nkids">${G.items.map(n=>one(n,true)).join("")}</div>`:""}`; }).join("");
   return `${fresh?`<div class="faint" style="font-size:12.5px;margin:-4px 0 8px"><b style="color:var(--good-ink)">${num(fresh)} new</b> since you last looked (${esc(new Date(NEED_PREV).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}))})</div>`:""}
-    <div class="need scroll" style="max-height:420px">${html}</div>${foot}`;
+    <div class="need scroll" style="max-height:860px">${html}</div>${foot}`;
 }
 function needList(){
   const out=[];
@@ -846,11 +851,13 @@ function dayPicked(){ const R=trendRows(); return S.day || (R.length?String(R[R.
 async function dayPick(d){ S.day=d; S.days=S.days||{}; draw(); if(!S.days[d]){ S.days[d]=await tryRpc("admin_cr_day",{p_day:d},[])||[]; if(S.day===d) draw(); } }
 function dayStep(n){ const R=trendRows().map(r=>String(r.day).slice(0,10)), i=R.indexOf(dayPicked())+n; if(R[i]) dayPick(R[i]); }
 function dayHtml(){
-  if(!S.day || S.chart!=="active" || S.missing.has("admin_cr_day")) return "";      // only after a day is clicked: Today stays as it was (owner, 24 Dec)
+  /* TODAY'S SHAPE IS THE OWNER'S (24 Dec 2026): left the active pilots per day, under it that day's people and what
+     they did in small letters, then Right now; right the problems. Don't move them. */
+  if(S.chart!=="active" || S.missing.has("admin_cr_day")) return "";
   const d=dayPicked(), R=trendRows().map(r=>String(r.day).slice(0,10)), i=R.indexOf(d), L=(S.days||{})[d];
   const name=new Date(d+"T12:00:00Z").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});
   const hd=`<div class="dayhd"><button class="btn sm" aria-label="The day before" onclick="dayStep(-1)"${i<=0?" disabled":""}>‹</button><b>${esc(name)}</b><button class="btn sm" aria-label="The next day" onclick="dayStep(1)"${i>=R.length-1?" disabled":""}>›</button>
-    <span class="muted">${L?`${num(L.length)} ${L.length===1?"person":"people"}`:"Loading…"}</span><button class="nix st" title="Close" aria-label="Close" onclick="S.day='';draw()">✕</button></div>`;
+    <span class="muted">${L?`${num(L.length)} ${L.length===1?"person":"people"}`:"Loading…"}</span></div>`;
   if(!L) return hd;
   if(!L.length) return hd+`<div class="empty">Nobody that day.</div>`;
   return hd+`<div class="scroll daylist" style="max-height:330px">${L.map(p=>{ const did=p.did||{}, ks=Object.keys(did).filter(k=>DID_WORD[k]), seen=new Set();
@@ -1193,7 +1200,7 @@ function evHtml(e){
 }
 function evDetail(kind,d){
   const b=[];
-  if(kind==="roster_import") b.push((d.month||"")+" · "+num(d.duties)+" duties, "+num(d.flights)+" flights"+(d.unknown?" · "+d.unknown+" unknown codes":"")+(d.parser?" · "+d.parser:""));
+  if(kind==="roster_import") b.push((d.month||"")+" · "+num(d.duties)+" duties, "+num(d.flights)+" flights"+(d.parser?" · "+d.parser:""));
   else if(kind==="logbook_import") b.push((d.format||"file")+" · "+num(d.rows)+" rows → "+num(d.added)+" added"+(d.skipped?", "+num(d.skipped)+" already there":"")+(d.kept?", "+num(d.kept)+" finished left alone":""));
   else if(kind==="logbook_import_failed") b.push((d.format||"file")+" · "+(d.reason||""));
   else if(kind==="bring_in") b.push(num(d.n)+" flights");
@@ -1343,7 +1350,7 @@ function pilotsTable(rows){
       <td><span class="tag${isBehind(p,cur)?" warn":""}"${isBehind(p,cur)?` title="Behind: most pilots are on ${esc(vlabel("R"+[...cur].sort((a,b)=>b-a)[1===cur.size?0:1]))} or newer"`:""}>${esc(vlabel(p.app_tag))}</span></td>
       <td class="num">${+p.months?num(p.months):`<span class="tag warn">none</span>`}</td>
       <td>${im?`<a href="#" onclick="event.stopPropagation();openImport(${im.report_id?+im.report_id:"null"},'${esc(im.user_id)}','${esc(im.month||"")}');return false">${esc(im.month||"?")}</a>
-          ${+im.blank_days?`<span class="tag warn">${num(im.blank_days)} unread</span>`:""}${+im.unknown?`<a href="#" class="tag bad" style="text-decoration:none" title="Open this import: the days with the codes, and Name it" onclick="event.stopPropagation();openImport(${im.report_id?+im.report_id:"null"},'${esc(im.user_id)}','${esc(im.month||"")}');return false">${num(im.unknown)} unknown</a>`:""}${!+im.blank_days&&!+im.unknown?`<span class="tag good">clean</span>`:""}
+          ${+im.blank_days?`<span class="tag warn">${num(im.blank_days)} unread</span>`:""}${!+im.blank_days?`<span class="tag good">clean</span>`:""}
           <span class="faint">· ${num(im.duties_out)} duties · ${ago(im.at)}</span>`:`<span class="faint">–</span>`}</td>
       <td class="num">${+p.log_entries?`<span class="tag good">${num(p.log_entries)}</span>`:`<span class="faint">no</span>`}</td>
       <td class="num">${+p.errors_7d?`<span class="tag bad">${num(p.errors_7d)}</span>`:"–"}</td></tr>`; }).join("")}
@@ -1844,7 +1851,7 @@ function importsHtml(){
     ${rows.map(i=>`<tr class="tap" onclick="openImport(${i.report_id?+i.report_id:"null"},'${esc(i.user_id)}','${esc(i.month||"")}')">
       <td><span class="who">${esc(i.pilot)}</span> <span class="faint">${esc(i.airline)}</span></td>
       <td>${esc(i.month||"?")}</td><td class="num">${num(i.duties_out)}<br><span class="faint">${num(i.flights)} flights</span></td>
-      <td>${+i.blank_days?`<span class="tag warn">${num(i.blank_days)} unread</span> `:""}${+i.unknown?`<span class="tag bad">${num(i.unknown)} unknown</span>`:""}${!+i.blank_days&&!+i.unknown?`<span class="tag good">clean</span>`:""}
+      <td>${+i.blank_days?`<span class="tag warn">${num(i.blank_days)} unread</span> `:""}${!+i.blank_days?`<span class="tag good">clean</span>`:""}
         ${i.report_id?"":`<br><span class="faint" style="font-size:11.5px">no page kept</span>`}</td>
       <td class="num muted">${ago(i.at)}</td></tr>`).join("")}</tbody></table></div>`;
 }
@@ -1881,13 +1888,13 @@ function daysListHtml(items, ym, airline){
   const tr={}; items.forEach(x=>{ if(!x.trip||!x.date) return; const t=tr[x.trip]||(tr[x.trip]={a:x.date,b:x.arrdate||x.date,to:x.to}); if(x.date<t.a) t.a=x.date; const e=x.arrdate||x.date; if(e>t.b){ t.b=e; } });
   Object.keys(tr).forEach(k=>{ let d=tr[k].a, g=0; while(d<=tr[k].b && g++<40){ (cover[d]=cover[d]||[]).push({k:"trip", name:k}); d=addD(d,1); } });
   const blank=days.filter(d=>!(byDay[d]||[]).length && !cover[d]).length, unk=items.filter(d=>d.type==="unknown").length;
-  return {blank, unk, html: days.map(d=>{ const L=byDay[d]||[]; const isUnk=L.some(x=>x.type==="unknown");
+  return {blank, unk, html: days.map(d=>{ const L=byDay[d]||[];
       const cv=cover[d]||[], land=cv.find(c=>c.k==="land"), trip=cv.find(c=>c.k==="trip");
       const why = land ? `Landing day — ${esc(land.x.no||"flight")} ${esc(land.x.from||"")}–${esc(land.x.to||"")} lands ${esc(land.x.arr||"")}`
                 : trip ? `Layover — part of trip ${esc(trip.name)}` : "";
-      return `<div class="dayr${isUnk?" unk":""}"><b>${esc(new Date(d+"T00:00:00").toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"}))}</b>
+      return `<div class="dayr"><b>${esc(new Date(d+"T00:00:00").toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"}))}</b>
         <div>${!L.length?(why?`<span class="muted">${why}</span>`:`<span class="faint">Empty — roster still being built</span>`):L.map(x=>`<div class="duty">
-          <span class="tag ${x.type==="unknown"?"bad":(x.guessed?"warn":"")}">${esc(x.type||"?")}</span>
+          <span class="tag${x.guessed?" warn":""}">${esc(x.type==="unknown"?"duty":x.type||"duty")}</span>
           <b>${esc(x.code||x.no||"")}</b> <span class="muted">${esc(x.label||((x.from||"")+(x.to?"–"+x.to:"")))}</span>
           <span class="faint">${esc([x.start||x.dep, x.end||x.arr].filter(Boolean).join("–"))}</span>
           ${(x.type==="unknown"||x.guessed)&&x.code?(()=>{ const nm=namedSince(airline, x.code); return nm?`<span class="tag good" title="Named after this import; their next import shows it">named since: ${esc(nm)}</span>`
@@ -1904,7 +1911,7 @@ function importOverlayHtml(){
     const items=Array.isArray(R.parsed)?R.parsed:[];
     const D=daysListHtml(items, String(R.month||I.month||"").slice(0,7), R.airline);
     right=`<div class="faint" style="margin-bottom:8px">${esc(R.airline||"")} · ${esc(R.parser||"")} · ${num(items.length)} duties ·
-        ${D.blank?`<span class="tag">${D.blank} empty day${D.blank===1?"":"s"} \u2014 roster still being built</span>`:""} <span class="tag ${D.unk?"bad":"good"}">${D.unk} unknown</span></div>
+        ${D.blank?`<span class="tag">${D.blank} empty day${D.blank===1?"":"s"} \u2014 roster still being built</span>`:""}</div>
       ${D.html}`;
   }
   return `<div class="overlay" onclick="if(event.target===this){S.imp=null;drawOverlay()}"><div class="ov" role="dialog" aria-label="Import">
@@ -1913,7 +1920,7 @@ function importOverlayHtml(){
       <button class="btn" onclick="S.imp=null;drawOverlay()" aria-label="Close">✕</button></div>
     <div class="bd"><div class="pane">${left}</div><div class="pane">${right}</div></div></div></div>`;
 }
-async function nameFromImport(airline, code){
+async function nameFromImport(airline, code){ S.codesOpen=true;
   S.imp=null; const air=airline||S.seenAir; if(air!==S.seenAir){ S.seenAir=air; S.nm={}; await loadSeen(); }
   if(!(S.seen||[]).some(c=>c.code===code)) S.seen=[{code, kind:"unknown", times:1, pilots:1, days:[], hours:[]}].concat(S.seen||[]);
   if(crIgnored().has(air+"|"+code)) crIgnore(code,false); else draw();
@@ -2285,17 +2292,8 @@ function rosterBlockHtml(P){
       <div class="faint" style="font-size:12px;margin-bottom:14px">${seen?`Last opened the app ${ago(seen)}. `:""}${quiet?"They only see a message if they open it again, so one email is the surer way.":"They see it the next time they open it. The message is written for you; nothing goes until you press Send."}</div>${keptFilesHtml(P, true)}`;
   }
   const mo=months[P.mi||0], duties=Array.isArray(mo.data)?mo.data:[];
-  /* EVERY CODE THE APP HAD NO NAME FOR, across all their months, at the top
-     (Alen, 17 Nov 2026: the list said "1 unknown" and finding SL2 meant paging
-     through months). Each date is a button to its month. */
-  const unkAll=[]; months.forEach((m,i)=>(Array.isArray(m.data)?m.data:[]).forEach(e=>{ if(e && e.type==="unknown" && String(e.date||"").slice(0,7)===m.month) unkAll.push({code:String(e.code||"?").toUpperCase(), date:String(e.date), mi:i}); }));
-  const unkBy={}; unkAll.sort((a,b)=>a.date.localeCompare(b.date)).forEach(u=>(unkBy[u.code] ||= []).push(u));
-  const unkStrip=unkAll.length ? `<div class="unkstrip"><b>Codes RosterView has no name for</b>${Object.keys(unkBy).map(code=>`<div class="unkrow">
-      <span class="tag bad">${esc(code)}</span>${unkBy[code].map(u=>`<button class="btn sm${u.mi===(P.mi||0)?" primary":""}" onclick="S.pilot.mi=${u.mi};drawSide()">${esc(dshort(u.date))}</button>`).join("")}
-      <button class="btn sm" onclick="nameFromImport('${esc((P.info||{}).airline||"")}','${esc(code)}')">Name it</button></div>`).join("")}</div>` : "";
   const y=+mo.month.slice(0,4), m=+mo.month.slice(5,7), days=new Date(y, m, 0).getDate(), first=(new Date(y, m-1, 1).getDay()+6)%7;
   const byDay={}; duties.forEach(e=>{ const d=String(e.date||""); if(d.slice(0,7)===mo.month) (byDay[+d.slice(8,10)] ||= []).push(e); });
-  const unknown=[...new Set(duties.filter(e=>e.type==="unknown").map(e=>e.code).filter(Boolean))];
   const flights=duties.filter(e=>e.type==="flight").length, offs=duties.filter(e=>e.type==="off").length;
   /* Read, but not right (24 Dec 2026: a captain's month said "every day read" with 34 of 42 flights missing an airport) */
   const half=duties.filter(e=>e.type==="flight" && (!e.from || !e.to)).length;
@@ -2330,12 +2328,11 @@ function rosterBlockHtml(P){
     : rep.image ? `<img src="${esc(rep.image)}" alt="The roster page as their airline showed it">`
     : rep.snapshot ? `<iframe sandbox="" title="The roster page as captured" srcdoc="${esc(rep.snapshot)}"></iframe>`
     : `<div class="empty">No page in this import.</div>`;
-  return `${unkStrip}${keptFilesHtml(P, false)}<div class="rhd"><h2>Roster</h2>
+  return `${keptFilesHtml(P, false)}<div class="rhd"><h2>Roster</h2>
       <button class="btn sm" onclick="pilotMonth(1)"${(P.mi||0)>=months.length-1?" disabled":""}>‹ Older</button>
       <b class="rmo">${esc(new Date(y, m-1, 1).toLocaleDateString(undefined,{month:"long", year:"numeric"}))}</b>
       <button class="btn sm" onclick="pilotMonth(-1)"${(P.mi||0)<=0?" disabled":""}>Newer ›</button>
       <span class="muted" style="font-size:12.5px">${num(flights)} flights · ${num(offs)} days off · ${num(duties.length)} duties${mo.updated_at?" · imported "+ago(mo.updated_at):""}</span>
-      ${unknown.length?`<span class="tag bad">${num(unknown.length)} unknown: ${esc(unknown.join(", "))}</span>`:""}
       ${half?`<span class="tag bad">${num(half)} of ${num(flights)} flights missing an airport</span>`:""}
       ${D.blank?`<span class="tag warn">${num(D.blank)} empty</span>`:half?"":`<span class="tag good">every day read</span>`}</div>
     <div class="cmp">
@@ -2748,7 +2745,7 @@ function tabCount(k){
   try{
     if(k==="today"){ const d=needDone(); return new Set(needList().filter(n=>!needGone(n,d)).map(n=>n.g||n.t)).size; }
     if(k==="pilots") return gapTodo().length;
-    if(k==="rosters") return (S.codes||[]).filter(c=>!c.named_type && !notACode(c.airline,c) && !(S.sugg||[]).some(s=>s.airline===c.airline&&s.code===c.code)).length + (S.sugg||[]).length + (S.hotels||[]).filter(h=>h.status==="pending").length;
+    if(k==="rosters") return (S.sugg||[]).length + (S.hotels||[]).filter(h=>h.status==="pending").length;
     if(k==="requests") return (S.requests||[]).filter(r=>r.status==="new").length + (S.lbhelp||[]).filter(lbOpen).length;
     if(k==="check") return checkGroups().length + crewWait().length + logChkGroups().filter(g=>!g.rows.every(r=>r.told_at)).length;
     if(k==="logbook") return (S.logbooks||[]).filter(l=>lbState(l)[0]==="Import failed").length;
