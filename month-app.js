@@ -71,13 +71,16 @@ function dayInfo(ds){
   // what carries the report time. Letting the trip swallow it painted it as a
   // flying day and the Rest box disappeared from both the month and the list.
   // tripBlocks() still groups it with the trip, so the block stays contiguous.
+  /* …but only the one the app worked out, or one that has the day to itself. A page that prints the rest
+     after every duty turned each flying day of a captain's year into Rest (24 Dec 2026). */
   const restDay=roster.find(i=>i && i.date===ds && i.type==="rest");
-  if(restDay) return {type:"rest", item:restDay};
+  const restYields=!!restDay && !restDay.autoRest && roster.some(i=>i && i.date===ds && (i.type==="flight" || (i.code && !i.hand && /^(standby|sim|ground|transport|off|absent)$/.test(i.type))));
+  if(restDay && !restYields) return {type:"rest", item:restDay};
   const T=trips();
   for(const [name,legs] of Object.entries(T)){
     if(tripDates(legs).has(ds)) return {type:legs.length>1?"layover":"flight", trip:name, legs};
   }
-  const it=roster.find(i=>i.date===ds && i.type!=="flight" && i.type!=="note" && !i.hand);
+  const it=roster.find(i=>i.date===ds && i.type!=="flight" && i.type!=="note" && !i.hand && !(restYields && (i.type==="rest" || !i.code)));
   if(it) return {type:it.type, item:it};
   const f=roster.find(i=>i.date===ds && i.type==="flight" && !i.trip);
   if(f) return {type:"flight", item:f};
