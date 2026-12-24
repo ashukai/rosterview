@@ -2351,7 +2351,9 @@ function rosterBlockHtml(P){
       <button class="btn sm" onclick="pilotMonth(-1)"${(P.mi||0)<=0?" disabled":""}>Newer ›</button>
       <span class="muted" style="font-size:12.5px">${num(flights)} flights · ${num(offs)} days off · ${num(duties.length)} duties${mo.updated_at?" · imported "+ago(mo.updated_at):""}</span>
       ${half?`<span class="tag bad">${num(half)} of ${num(flights)} flights missing an airport</span>`:""}
-      ${D.blank?`<span class="tag warn">${num(D.blank)} empty</span>`:half?"":`<span class="tag good">every day read</span>`}</div>
+      ${D.blank?`<span class="tag warn">${num(D.blank)} empty</span>`:""}
+      ${half?"":rosterOdd(S.pilot)?`<span class="tag bad" title="Flights don't start where the one before ended">read, but looks wrong</span>`:D.blank?"":`<span class="tag good">every day read</span>`}
+      ${(half||rosterOdd(S.pilot))&&(S.dlv||[]).some(d=>d.user_id===S.pilot.id&&d.status==="waiting")?`<span class="faint">a corrected one waits for their phone</span>`:""}</div>
     <div class="cmp">
       <div class="cmpc">${af ? `<div class="cmpt">The file the AI read <span class="faint">· ${esc(af.mime==="application/pdf"?"PDF":"picture")}${af.name?" "+esc(af.name):""} · ${ago(af.at)}</span>
           ${afd && afd.url ? `<a class="btn sm" href="${esc(afd.url)}" target="_blank" rel="noopener">Open large</a>` : ""}</div>
@@ -2812,7 +2814,7 @@ function drawSide(){
       </div>
       <div class="row-form" style="margin:10px 0 4px"><button class="btn sm primary" onclick="openMail()">${{fixed:"✉︎ Email: roster fixed, just update",working:"✉︎ Email: roster being put right",thanks:"✉︎ Email: thank you, we're on it",done:"✉︎ Email: roster put right, founder"}[mailKindFor(P)]||"✉︎ Welcome email"}</button>
         ${rosterOdd(P)&&mailKindFor(P)!=="thanks"?`<button class="btn sm" onclick="openMail('thanks')" title="They sent their roster file">✉︎ Thank you, we're on it</button>`:""}
-        <button class="btn sm" onclick="pickDeliver(null,'${esc(P.id)}')" title="Their app adds it the next time it opens">Put a logbook in…</button> ${dlvLine(P.id)}
+        <button class="btn sm" onclick="pickDeliver(null,'${esc(P.id)}')" title="Their app adds it the next time it opens">Put a roster or logbook in…</button> ${dlvLine(P.id)}
         <button class="btn sm${(P.flags||{}).founder?" primary":""}" onclick="toggleFounder('${esc(P.id)}')" title="Free for life once Pro exists">${(P.flags||{}).founder?"★ Founder pilot · free for life":"☆ Make founder"}</button>
         <span class="faint" style="font-size:12px">${(m=>m?`Copied for them ${ago(m.at)}`:(i.email?"Asks how you can help":"No email on this account"))(mailSent(P.id))}</span></div>${crewLineHtml(P.id)}`);
   const mo=(P.months||[])[P.mi||0], pg=mo&&pageFor(P,mo.month), rp=pg&&(P.rep||{})[pg.id];
