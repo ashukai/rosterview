@@ -40,6 +40,7 @@ body{background:var(--bg); color:var(--ink); font:15px/1.5 -apple-system,BlinkMa
 button,input,select{font:inherit; color:inherit}
 .wrap{max-width:1440px; margin:0 auto; padding:18px 24px 60px}
 header{display:flex; align-items:center; gap:14px; margin-bottom:16px}
+@media (max-width:720px){ header{flex-wrap:wrap; gap:8px 10px} header .sp{display:none} .tabs{max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none} .tabs>button{flex:none} .card{min-width:0; overflow-x:auto} }
 header h1{margin:0; font-size:20px; font-weight:800; letter-spacing:-.4px}
 header .live{display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:650; color:var(--sub)}
 .dot{width:8px; height:8px; border-radius:50%; background:var(--good); display:inline-block; flex:none}
@@ -243,6 +244,11 @@ body.pilot-open::after{content:""; position:fixed; inset:0; background:rgba(5,8,
 .dayr b{font-weight:700}
 .duty{display:flex; gap:6px; align-items:baseline; flex-wrap:wrap}
 @media (max-width:900px){ .ov .bd{grid-template-columns:1fr} .ov .pane + .pane{border-left:none; border-top:1px solid var(--line)} }
+/* The email window (24 Dec 2026: "I dont have that email option you mention"): its two columns were fixed
+   in the markup, so on a phone the list of emails lay off the screen. There: choices first, the email under them. */
+.ov .bd.mbd{grid-template-columns:minmax(0,1fr) 300px}
+@media (max-width:900px){ .overlay:has(.mbd){padding:8px} .ov .bd.mbd{display:block; overflow:auto; -webkit-overflow-scrolling:touch} .mbd .pane{overflow:visible; flex:none}
+  .mbd{display:flex!important; flex-direction:column} .mbd .mpick{order:0} .mbd .mview{order:1; border-top:1px solid var(--line); flex:none} .mbd .pane + .pane{border-top:none} .mbd input{font-size:16px; min-width:0} .mbd .btn{min-height:40px} }
 
 /* signing in */
 .gate{max-width:380px; margin:12vh auto; text-align:center}
@@ -2416,8 +2422,18 @@ function airlinePretty(a){
   if(/^[A-Z0-9]{2,5}$/.test(a)) return a;                 // any other code stays a code (LATAM, MEX); fix it in the box
   return a.toLowerCase().replace(/[-_]+/g," ").replace(/\b[a-z]/g,c=>c.toUpperCase());
 }
+/* A roster that is in but can't be right: a tenth of a month's flights without an airport, or flights that
+   don't start where the one before ended (a year piled into two months). Checked on every real roster,
+   24 Dec 2026: the worst month of a healthy one breaks at 53%, the piled year at 75 and 76%. Then the email that says so is picked. */
+function rosterOdd(P){ return (P&&P.months||[]).some(mo=>{ const f=(Array.isArray(mo.data)?mo.data:[]).filter(e=>e&&e.type==="flight"&&String(e.date||"").slice(0,7)===mo.month);
+  if(f.length<4) return false;
+  if(f.filter(e=>!e.from||!e.to).length*10>=f.length) return true;
+  f.sort((x,y)=>(x.date+(x.start||""))<(y.date+(y.start||""))?-1:1);
+  let pairs=0, br=0; f.forEach((e,i)=>{ const q=f[i-1]; if(q&&q.to&&e.from){ pairs++; if(q.to!==e.from) br++; } });
+  return pairs>=12 && br*100>=pairs*65; }); }
 function mailKindFor(P){
   const i=P.info||{};
+  if(rosterOdd(P)) return "working";
   if(+i.months>0 || (P.months||[]).length) return "welcome";
   if(mailTried(P)) return "retry";
   return MAIL_READS.has(String(i.airline||"").toUpperCase()) ? "help" : "founder";
@@ -2572,11 +2588,11 @@ function drawMail(){
   if(!M||!P||!P.info){ root.innerHTML=""; return; }
   const i=P.info, m=mailParts(M.kind, i, M.o), was=mailSent(P.id), founder=!!(P.flags||{}).founder;
   root.innerHTML=`<div class="overlay" onclick="if(event.target===this){S.mail=null;drawMail()}"><div class="ov" style="width:min(1000px,100%)">
-    <div class="hd"><h3>Welcome email to ${esc(i.pilot||"this pilot")} <span class="faint" style="font-weight:600;font-size:13px">${esc(airlinePretty(i.airline))}</span></h3>
+    <div class="hd"><h3>Email to ${esc(i.pilot||"this pilot")} <span class="faint" style="font-weight:600;font-size:13px">${esc(airlinePretty(i.airline))}</span></h3>
       <button class="btn" onclick="S.mail=null;drawMail()" aria-label="Close">✕</button></div>
-    <div class="bd" style="grid-template-columns:minmax(0,1fr) 300px">
-      <div class="pane" style="background:#f3f5f8"><iframe title="The email" sandbox="" style="min-height:72vh;background:#fff" srcdoc="${esc(mailDoc(m))}"></iframe></div>
-      <div class="pane">
+    <div class="bd mbd">
+      <div class="pane mview" style="background:#f3f5f8"><iframe title="The email" sandbox="" style="min-height:72vh;background:#fff" srcdoc="${esc(mailDoc(m))}"></iframe></div>
+      <div class="pane mpick">
         <h2 style="font-size:13px;margin:0 0 8px">They are</h2>
         <div style="display:flex;gap:6px;margin-bottom:6px">${[["pilot","Pilot"],["cabin","Cabin crew"]].map(([k,l])=>`<button class="btn sm${M.o.role===k?" primary":""}" style="flex:1" onclick="S.mail.o.role='${k}';drawMail()">${l}</button>`).join("")}</div>
         <div class="faint" style="font-size:12px;margin-bottom:14px">${mailRank(P)?`Their job: ${esc(mailRank(P))}.`:"No job given, so pilot."}${M.o.role==="cabin"?" Their Wrapped part says it is made from the roster (R231 and later).":" Their Wrapped part says to turn the Logbook on."}</div>
@@ -2592,7 +2608,7 @@ function drawMail(){
         <h2 style="font-size:13px;margin:0 0 6px">To</h2><div style="font-size:13px;margin-bottom:16px">${esc(i.email||"(no email on the account)")}</div>
         <button class="btn primary" style="width:100%" onclick="copyMail()"${i.email?"":" disabled"}>Copy email and open a new message</button>
         <button class="btn" style="width:100%;margin-top:8px" onclick="mailToMsg()">Send as a message in the app instead</button>
-        <div class="faint" style="font-size:12px;margin:8px 0 16px;line-height:1.5">A new message opens in your mail app with their address and the subject. Send it from <b>info@rosterview.com</b>, so replies come back there. Click in the message, press <b>⌘V</b>, read it, then press Send yourself. Nothing is sent from here.</div>
+        <div class="faint" style="font-size:12px;margin:8px 0 16px;line-height:1.5">A new message opens in your mail app with their address and the subject. Send it from <b>info@rosterview.com</b>, so replies come back there. Click in the message, press <b>⌘V</b> (on the phone: hold a finger in the text, then <b>Paste</b>), read it, then press Send yourself. Nothing is sent from here.</div>
         <div id="mailOk" class="muted" style="font-size:12.5px;margin-bottom:16px">${was?`You copied a "${esc(mailKindName(was.kind, was.role||"pilot"))}" email for them on ${esc(new Date(was.at).toLocaleDateString(undefined,{day:"numeric",month:"short"}))}.`:""}</div>
         ${M.kind==="founder"||M.kind==="working"?`<h2 style="font-size:13px;margin:0 0 6px">${M.o.role==="cabin"?"Founding crew member":"Founder pilot"}</h2><div class="row-form"><span class="muted" style="flex:1;font-size:12.5px">${founder?"Marked as a founder: free for life, when Pro comes.":"Mark them once they say yes, so Pro never charges them."}</span>
           <button class="btn sm${founder?"":" primary"}" onclick="setFounder('${esc(P.id)}', ${!founder})">${founder?"Unmark":"Mark founder"}</button></div>`:""}
@@ -2632,7 +2648,7 @@ async function copyMail(){
     await navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([m.html],{type:"text/html"}), "text/plain":new Blob([m.text],{type:"text/plain"})})]);
   }catch(e){ try{ await navigator.clipboard.writeText(m.text); }catch(e2){ alert("Couldn't copy: "+e.message); return; } }
   try{ const all=JSON.parse(localStorage.getItem("cr_mailed")||"{}"); all[P.id]={kind:M.kind, role:(M.o||{}).role||"pilot", at:new Date().toISOString()}; localStorage.setItem("cr_mailed", JSON.stringify(all)); }catch(e){}
-  const ok=$("#mailOk"); if(ok) ok.innerHTML=`<b style="color:var(--good-ink,#1d7a3c)">Copied.</b> In the new message, click in the text and press ⌘V.`;
+  const ok=$("#mailOk"); if(ok) ok.innerHTML=`<b style="color:var(--good-ink,#1d7a3c)">Copied.</b> In the new message, click in the text and press ⌘V (on the phone: hold a finger in the text, then Paste).`;
   if(i.email) location.href=`mailto:${encodeURIComponent(i.email)}?subject=${encodeURIComponent(m.subject)}`;
 }
 /* FOUNDER NEXT TO EVERY PILOT (Alen, 12 Dec 2026: "do we have a founder option next
@@ -2710,7 +2726,7 @@ function drawSide(){
         <div><b>${i.log_entries?num(i.log_entries):"–"}</b><span>logbook entries${i.log_minutes?" · "+hm(i.log_minutes):""}</span></div>
         <div><b style="${+i.errors_7d?"color:var(--bad-ink)":""}">${num(i.errors_7d)}</b><span>errors in 7 days</span></div>
       </div>
-      <div class="row-form" style="margin:10px 0 4px"><button class="btn sm primary" onclick="openMail()">✉︎ Welcome email</button>
+      <div class="row-form" style="margin:10px 0 4px"><button class="btn sm primary" onclick="openMail()">${rosterOdd(P)?"✉︎ Email: roster being put right":"✉︎ Welcome email"}</button>
         <button class="btn sm" onclick="pickDeliver(null,'${esc(P.id)}')" title="Their app adds it the next time it opens">Put a logbook in…</button> ${dlvLine(P.id)}
         <button class="btn sm${(P.flags||{}).founder?" primary":""}" onclick="toggleFounder('${esc(P.id)}')" title="Free for life once Pro exists">${(P.flags||{}).founder?"★ Founder pilot · free for life":"☆ Make founder"}</button>
         <span class="faint" style="font-size:12px">${(m=>m?`Copied for them ${ago(m.at)}`:(i.email?"Asks how you can help":"No email on this account"))(mailSent(P.id))}</span></div>${crewLineHtml(P.id)}`);
