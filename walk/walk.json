@@ -1,7 +1,7 @@
 {
- "made": "2026-12-22T09:12:53.373Z",
- "app": "2f99091fceab",
- "tag": "R238",
+ "made": "2026-12-24T10:16:29.187Z",
+ "app": "68beebedab53",
+ "tag": "R239",
  "w": 393,
  "h": 852,
  "frames": [
@@ -155,7 +155,7 @@
    "note": "Your month in colour. Today has a blue ring.",
    "press": "Today’s box",
    "tap": {
-    "x": 68,
+    "x": 172,
     "y": 595,
     "w": 48,
     "h": 62
@@ -177,7 +177,7 @@
    "press": "Today’s card",
    "tap": {
     "x": 12,
-    "y": 270,
+    "y": 434,
     "w": 369,
     "h": 72
    }
