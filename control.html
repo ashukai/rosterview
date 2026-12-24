@@ -150,6 +150,13 @@ button.kpi.tapk:hover{outline:2px solid var(--line)}
 .filters select,.filters input{border:1px solid var(--line); background:var(--card); border-radius:9px; padding:6px 9px; font-size:12.5px}
 .need{display:flex; flex-direction:column; gap:8px}
 /* 12 Dec 2026, five control-room changes: grouped Needs you, one-line pilots, filter chips, week arrows, airlines, new this week */
+.dayhd{display:flex; align-items:center; gap:8px; margin:14px 0 6px; padding-top:12px; border-top:1px solid var(--line)} .dayhd b{min-width:190px; text-align:center}
+.dayp{display:grid; grid-template-columns:minmax(120px,auto) auto 1fr auto; gap:10px; align-items:center; width:100%; min-height:40px; padding:5px 8px; border:none; border-radius:9px; background:none; text-align:left; cursor:pointer; font-size:13.5px} .dayp:hover{background:var(--fill)}
+.dayp .who{font-weight:700; white-space:nowrap} .dayp time{color:var(--sub); font-size:12.5px; font-variant-numeric:tabular-nums} .did{display:flex; flex-wrap:wrap; gap:4px; min-width:0} .did i{font-style:normal; font-size:12px; padding:1px 7px; border-radius:20px; background:var(--fill); color:var(--sub); white-space:nowrap} .did i.bad{color:var(--bad-ink); background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.stsum{display:flex; flex-wrap:wrap; gap:6px 22px; align-items:baseline; font-size:13px; color:var(--sub); margin-bottom:12px} .stsum b{color:var(--ink)} .stsum .big{font-size:16px} .stsum .big b{font-size:20px; letter-spacing:-.4px}
+.whyt a{color:inherit; text-decoration-color:var(--line)} .str{display:flex; gap:12px; align-items:flex-start; padding:12px 0; border-top:1px solid var(--line)} .str>.dot{margin-top:7px} .stx{flex:1; min-width:0; font-size:14px} .stx>b,.stx>span,.stx>em{display:block} .stx .faint{font-weight:500; font-size:12.5px} .stx em{font-style:normal; color:var(--sub); font-size:13px} .stx a{color:inherit} .stb{display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end}
+.kept{border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin:0 0 14px} .kept>b{margin-right:8px} .kept>.faint{font-size:12.5px} .keptf{margin-top:8px; font-size:13.5px} .keptf .bad{color:var(--bad-ink)} .keptf img,.keptf iframe{width:100%; max-width:820px; margin-top:8px; border:1px solid var(--line); border-radius:8px; background:#fff} .keptf iframe{height:640px}
+@media (max-width:720px){ .str{flex-wrap:wrap} .stb{width:100%; justify-content:flex-start; padding-left:20px} .dayp{grid-template-columns:1fr auto} .dayp .did{grid-column:1/3} }
 .ni.grp{background:color-mix(in srgb,var(--fill) 70%,var(--card))} .ni .cnt{display:inline-block; min-width:22px; padding:1px 7px; margin-right:6px; border-radius:20px; background:var(--ink); color:var(--card); font-size:11.5px; text-align:center}
 .ni .names a{color:inherit; text-decoration:underline; text-decoration-color:var(--line)} .nkids{display:flex; flex-direction:column; gap:6px; margin:-2px 0 4px 26px}
 .nkids .ni{padding:7px 10px} .newtag{font-size:10.5px; font-weight:800; letter-spacing:.3px; color:var(--good-ink); margin-left:6px; text-transform:uppercase}
@@ -291,6 +298,7 @@ body.pilot-open::after{content:""; position:fixed; inset:0; background:rgba(5,8,
   <div class="bd" id="drawerBd"><div id="pTop"></div><div id="pRoster"></div><div id="pRest"></div></div></aside>
 <div id="ovRoot"></div>
 
+<script src="month-app.js"></script>
 <script>
 /* ============================================================================
    CONFIG — the same public project address and key as the app. The key is
@@ -342,6 +350,13 @@ const KINDS={
   roster_import:   {t:"Imported a roster",             k:"good",i:"✓"},
   import_empty:    {t:"Import found no duties",        k:"bad",i:"!"},
   import_failed:   {t:"Import failed",                 k:"bad",i:"!"},
+  ai_read_start:   {t:"Gave a roster picture or PDF to the AI", k:"", i:"▣"},
+  ai_read_ok:      {t:"The AI read their roster",      k:"good",i:"✓"},
+  ai_read_fail:    {t:"The AI could not read it",      k:"bad",i:"!"},
+  ai_read_wrong:   {t:"Said the reading was wrong",    k:"bad",i:"!"},
+  ai_closed:       {t:"Closed the check screen without bringing it in", k:"warn",i:"✕"},
+  portal_closed:   {t:"Closed their airline's page",   k:"",   i:"✕"},
+  log_story:       {t:"Opened their story in the Logbook", k:"", i:"★"},
   import_auto:     {t:"Roster read automatically",     k:"acc",i:"\u2731"},
   bring_in:        {t:"Brought roster flights into the logbook", k:"acc", i:"↓"},
   logbook_import:  {t:"Imported an old logbook",       k:"acc",i:"↓"},
@@ -450,46 +465,38 @@ async function tryRpc(fn, args, fallback){
 
 /* ---------- state ---------- */
 const S={tab:(()=>{ try{ const t=localStorage.getItem("cr_tab"); return ["today","pilots","rosters","messages","requests","logbook","family","ai","usage","walk"].indexOf(t)>=0?t:"today"; }catch(e){ return "today"; } })(),
-         msgs:[], msgTo:"all", msgForm:{}, del:{}, departed:[], depState:"", auto:[], autoForm:{}, gaps:[], gapForm:{},
+         msgs:[], msgTo:"all", msgForm:{}, del:{}, departed:[], depState:"", auto:[], autoForm:{}, gaps:[], gapForm:{}, restAt:0,
          seenAir:"AJX", seen:[], cdOpen:"", nm:{}, hotels:[], htForm:{},
          pF:"", sugg:[], anyCode:{}, pAir:"", pSort:"joined", pDir:-1, lbhelp:[], named:[], imports:[], airlines:[], imp:null, req:null, reqFiles:{},
          sum:null, daily:[], online:[], events:[], errors:[], screens:[], funnel:[], pilots:[], requests:[],
          missing:new Set(), view:"", kind:"", q:"", chart:"active", loadedAt:0, err:"", pilot:null, timer:null};
 
-async function load(){
+async function load(quick){
   if(DEMO){ demoData(); S.hidOk=true; S.hid=S.hid||{}; { const p0=(S.pilots||[])[0]; if(p0) S.hid[p0.id]=["2026-12-02","2026-12-05","2026-12-10"]; } S.foundersOk=true; S.founders=S.founders||new Set(); S.logOnOk=true; S.logOn=S.logOn||new Set((S.pilots||[]).filter(p=>!hasLogbook(p)).slice(0,2).map(p=>p.id)); draw(); return; }
   try{
-    const [codes,named,imports,airlines]=await Promise.all([tryRpc("admin_cr_codes",{},[]), tryRest("airline_codes?select=*&order=airline,code",[],"airline_codes"),
-      tryRpc("admin_cr_imports",{p_limit:1000},[]), tryRpc("admin_airlines",{},[])]);
-    Object.assign(S,{codes:codes||[], named:named||[], imports:imports||[], airlines:airlines||[]});
-    S.lbhelp=await tryRpc("admin_logbook_help",{},[]) || [];
-    S.dlv=await tryRpc("admin_logbook_deliveries",{},[]) || [];
-    S.lbf=await tryRpc("admin_cr_logfiles",{},null) || {files:[],auto:null};
-    S.founders=new Set(((await tryRpc("admin_founders",{},null))||[]).map(f=>f.user_id)); S.foundersOk=!S.missing.has("admin_founders");
-    S.logOn=new Set(((await tryRpc("admin_logbook_turned_on",{},null))||[]).map(f=>f.user_id)); S.logOnOk=!S.missing.has("admin_logbook_turned_on");
+    /* 24 Dec 2026: some thirty questions were asked one after another before anything showed. The
+       ones Today opens with go first, together, and are drawn at once; the rest follow, together. */
+    const T=(fn,a,f)=>tryRpc(fn,a||{},f===undefined?[]:f), d0=new Date().toISOString().slice(0,10);
+    const [sum,daily,online,events,errors,screens,funnel,pilots,requests,starts,day]=await Promise.all([
+      T("admin_cr_summary"), T("admin_cr_daily",{p_days:365}), T("admin_cr_online",{p_minutes:15}),
+      eventsNow(), T("admin_cr_errors",{p_days:14}), T("admin_cr_screens",{p_days:7}),
+      T("admin_cr_funnel"), T("admin_cr_pilots"), T("admin_airline_requests"), T("admin_cr_starts",{p_days:45}), T("admin_cr_day",{p_day:d0})]);
+    Object.assign(S,{sum:(sum||[])[0]||null, daily, online, events, errors, screens, funnel, pilots, requests, starts:starts||[], err:"", loadedAt:Date.now()});
+    S.days=S.days||{}; S.days[d0]=day||[];
+    if(!S.restAt){ const E={dlv:[], lbf:{files:[],auto:null}, founders:new Set(), logOn:new Set(), hid:{}, mailq:{rows:[],enabled:null}, family:[], checks:[], checkLog:[], crewChk:[], logChk:[], logbooks:[], slow:[], ai:null}; Object.keys(E).forEach(k=>{ if(S[k]===undefined) S[k]=E[k]; }); draw(); } else if(quick===true && Date.now()-S.restAt<120000){ draw(); return; }
+    const [codes,named,imports,airlines,founders,logOn,hid,crewChk,logChk,checks,gaps,msgs]=await Promise.all([
+      T("admin_cr_codes"), tryRest("airline_codes?select=*&order=airline,code",[],"airline_codes"), T("admin_cr_imports",{p_limit:1000}), T("admin_airlines"),
+      T("admin_founders",{},null), T("admin_logbook_turned_on",{},null), T("admin_cr_hidden_days",{},null), T("admin_cr_crew_list"), T("admin_cr_log_checks"), T("admin_cr_data_checks"), T("admin_profile_gaps"), T("admin_messages_list")]);
+    Object.assign(S,{codes:codes||[], named:named||[], imports:imports||[], airlines:airlines||[], crewChk:crewChk||[], logChk:logChk||[], checks:checks||[], gaps:gaps||[], msgs:msgs||[], msgsAt:Date.now()});
+    S.founders=new Set((founders||[]).map(f=>f.user_id)); S.foundersOk=!S.missing.has("admin_founders");
+    S.logOn=new Set((logOn||[]).map(f=>f.user_id)); S.logOnOk=!S.missing.has("admin_logbook_turned_on");
     /* hidden days (part 72): which dates each pilot hid from colleagues, never what they were */
-    S.hid={}; ((await tryRpc("admin_cr_hidden_days",{},null))||[]).forEach(h=>{ if(h && h.user_id && (h.days||[]).length) S.hid[h.user_id]=h.days; }); S.hidOk=!S.missing.has("admin_cr_hidden_days");
-    S.sugg=await tryRpc("admin_code_suggestions",{},[]) || [];
-    S.hotels=await tryRpc("admin_hotels",{},[]) || [];
-    S.msgs=await tryRpc("admin_messages_list",{},[]) || []; S.msgsAt=Date.now();
-    S.auto=await tryRpc("admin_auto_list",{},[]) || [];
-    S.gaps=await tryRpc("admin_profile_gaps",{},[]) || [];
-    S.mailq=await tryRpc("admin_cr_mail",{},null) || {rows:[],enabled:null};
-    S.family=await tryRpc("admin_cr_family",{},[]) || [];
-    S.checks=await tryRpc("admin_cr_data_checks",{},[]) || [];
-    S.checkLog=await tryRpc("admin_cr_data_log",{},[]) || [];
-    S.crewChk=await tryRpc("admin_cr_crew_list",{},[]) || [];
-    S.logChk=await tryRpc("admin_cr_log_checks",{},[]) || [];
-    S.logbooks=await tryRpc("admin_cr_logbooks",{},[]) || [];
-    S.slow=await tryRpc("admin_cr_slow",{p_days:14},[]) || [];
-    S.ai=await tryRpc("admin_cr_ai",{p_days:30},null);
-    S.departed=await loadDeparted();
-    S.seen=await tryRpc("admin_codes_seen",{p_airline:S.seenAir||"AJX"},[]) || [];
-    const [sum,daily,online,events,errors,screens,funnel,pilots,requests]=await Promise.all([
-      tryRpc("admin_cr_summary",{},[]), tryRpc("admin_cr_daily",{p_days:365},[]), tryRpc("admin_cr_online",{p_minutes:15},[]),
-      eventsNow(), tryRpc("admin_cr_errors",{p_days:14},[]), tryRpc("admin_cr_screens",{p_days:7},[]),
-      tryRpc("admin_cr_funnel",{},[]), tryRpc("admin_cr_pilots",{},[]), tryRpc("admin_airline_requests",{},[])]);
-    Object.assign(S,{sum:(sum||[])[0]||null, daily, online, events, errors, screens, funnel, pilots, requests, err:"", loadedAt:Date.now()});
+    S.hid={}; (hid||[]).forEach(h=>{ if(h && h.user_id && (h.days||[]).length) S.hid[h.user_id]=h.days; }); S.hidOk=!S.missing.has("admin_cr_hidden_days");
+    const [lbhelp,dlv,lbf,sugg,hotels,auto,mailq,family,checkLog,logbooks,slow,ai,departed,seen]=await Promise.all([
+      T("admin_logbook_help"), T("admin_logbook_deliveries"), T("admin_cr_logfiles",{},null), T("admin_code_suggestions"), T("admin_hotels"), T("admin_auto_list"),
+      T("admin_cr_mail",{},null), T("admin_cr_family"), T("admin_cr_data_log"), T("admin_cr_logbooks"), T("admin_cr_slow",{p_days:14}), T("admin_cr_ai",{p_days:30},null), loadDeparted(), T("admin_codes_seen",{p_airline:S.seenAir||"AJX"})]);
+    Object.assign(S,{lbhelp:lbhelp||[], dlv:dlv||[], lbf:lbf||{files:[],auto:null}, sugg:sugg||[], hotels:hotels||[], auto:auto||[], mailq:mailq||{rows:[],enabled:null}, family:family||[],
+      checkLog:checkLog||[], logbooks:logbooks||[], slow:slow||[], ai, departed, seen:seen||[], restAt:Date.now()});
   }catch(e){
     if(/signed out/.test(e.message)){ setSess(null); draw(); return; }
     S.err=e.message;
@@ -502,10 +509,10 @@ async function eventsNow(){
   const [a,b]=await Promise.all([tryRpc("admin_cr_events",{p_limit:300},[]), tryRpc("admin_cr_events",{p_limit:150,p_kind:"view",p_view:"import"},[])]);
   const ids=new Set((a||[]).map(e=>e.id)); return (a||[]).concat((b||[]).filter(e=>!ids.has(e.id)));
 }
-/* Every 20 seconds for who is online and what just happened; the rest with it. */
+/* Every 20 seconds for who is online and what just happened; the rest every two minutes, or after a button. */
 function startLive(){ clearInterval(S.timer); S.timer=setInterval(()=>{
   const a=document.activeElement, typing=a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
-  if(!document.hidden && !typing && (sess()||DEMO)) load(); }, 20000); }
+  if(!document.hidden && !typing && (sess()||DEMO)) load(true); }, 20000); }
 
 /* ============================================================================
    DRAWING
@@ -544,18 +551,20 @@ function draw(){
       <span class="muted">${esc(sqlPartsNeeded())}</span></div>`:""}
     <div class="grid">
       ${S.tab==="today"?`
-      <section class="card c12" aria-labelledby="hGoal"><h2 id="hGoal">The goal: ${num(GOAL.users)} users and ${num(GOAL.paying)} paying by ${new Date(GOAL.by+"T12:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"})}</h2>
-        <div class="cap">Where we are, and the pace it takes from here</div>${goalHtml()}</section>
-      <section class="card c5" aria-labelledby="hKpi"><h2 id="hKpi">Right now</h2><div class="cap">${S.loadedAt?"Updated "+hhmm(S.loadedAt):""}${DEMO?" · made-up data":""}</div>${kpiHtml()}</section>
-      <section class="card c7" aria-labelledby="hNeed"><h2 id="hNeed">Needs you</h2><div class="cap">Things a pilot is stuck on, newest first</div>${needHtml()}</section>
       <section class="card c7" aria-labelledby="hTrend"><h2 id="hTrend">${({active:"Active pilots per day",total:"Pilots in total",totalcc:"Cabin crew in total",signups:"Sign-ups per day",errors:"Errors per day",imports:"Roster imports per day"})[S.chart]}</h2>
         <div class="cap">Every day since the first sign-up${trendRows().length?" · "+trendRows().length+" days":""}</div>
         <div class="tabs" role="tablist">${[["active","Active pilots"],["total","Total pilots"],["totalcc","Total cabin crew"],["signups","Sign-ups"],["imports","Roster imports"],["errors","Errors"]].map(([k,l])=>
           `<button role="tab" aria-selected="${S.chart===k}" class="${S.chart===k?"on":""}" onclick="S.chart='${k}';draw()">${l}</button>`).join("")}</div>
-        <div class="chart" id="trend">${trendSvg()}</div></section>
+        <div class="chart" id="trend">${trendSvg()}</div>${dayHtml()}</section>
+      <section class="card c5" aria-labelledby="hKpi"><h2 id="hKpi">Right now</h2><div class="cap">${S.loadedAt?"Updated "+hhmm(S.loadedAt):""}${DEMO?" · made-up data":""}</div>${kpiHtml()}</section>
+      <section class="card c12" aria-labelledby="hStart"><h2 id="hStart">Getting their roster in</h2>
+        <div class="cap">Everyone who joined in the last 45 days, or had an import fail: who is stuck, where, and what to do. Stuck first.</div>${startsHtml()}</section>
+      <section class="card c7" aria-labelledby="hNeed"><h2 id="hNeed">Needs you</h2><div class="cap">Things a pilot is stuck on, newest first</div>${needHtml()}</section>
       <section class="card c5" aria-labelledby="hAir"><h2 id="hAir">Airlines</h2><div class="cap">Is each airline working? Click one for its pilots</div>${airlinesHtml()}</section>
       <section class="card c7" aria-labelledby="hNew"><h2 id="hNew">New this week</h2><div class="cap">Everyone who joined in the last 7 days, and how far they got</div>${newWeekHtml()}</section>
             <section class="card c5" aria-labelledby="hFun"><h2 id="hFun">How far pilots get</h2><div class="cap">Every pilot, from signing up onwards</div>${funnelHtml()}</section>
+      <section class="card c12" aria-labelledby="hGoal"><h2 id="hGoal">The goal: ${num(GOAL.users)} users and ${num(GOAL.paying)} paying by ${new Date(GOAL.by+"T12:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"})}</h2>
+        <div class="cap">Where we are, and the pace it takes from here</div>${goalHtml()}</section>
       <section class="card c12" aria-labelledby="hFeed"><h2 id="hFeed">Activity</h2><div class="cap">What pilots did, newest first. Screens opened are not listed</div>${feedHtml()}</section>
 `:""}
       ${S.tab==="pilots"?`
@@ -568,6 +577,8 @@ function draw(){
       ${S.tab==="rosters"?`
       <section class="card c12" aria-labelledby="hImp"><h2 id="hImp">Imports</h2>
         <div class="cap">Every roster brought in, newest first. Blank days are days the page had and the app read nothing for. Click one to see the original beside what was read.</div>${importsHtml()}</section>
+      <section class="card c12" aria-labelledby="hWhy"><h2 id="hWhy">Why imports failed</h2>
+        <div class="cap">The last 45 days, by reason. "Newest version it happened on" says whether an update has already fixed it.</div>${failsHtml()}</section>
       <section class="card c12" aria-labelledby="hCodes"><h2 id="hCodes">Duty codes to name</h2>
         <div class="cap">Codes on pilots' rosters that have no name yet. Choose what kind of day it is (that sets the colour on the calendar) and type the name. Save, and every pilot at that airline gets it the next time the app opens.</div>${codesHtml()}</section>
       <section class="card c12" aria-labelledby="hHot"><h2 id="hHot">Crew hotels</h2>
@@ -753,7 +764,7 @@ function needHtml(){
   const allKeys=out.map(needKey);
   const foot=`<div class="needft">${out.length?`<button class="btn sm" onclick='needClear(${esc(JSON.stringify(allKeys))})'>Clear all ${num(out.length)}</button>`:""}
     ${cleared?`<a href="#" onclick="event.preventDefault();needUnclear()">${num(cleared)} cleared · show them again</a>`:""}</div>`;
-  if(!out.length) return `<div class="empty">Nothing waiting on you.</div>${cleared?foot:""}`;
+  if(!out.length) return !DEMO && !S.restAt ? `<div class="empty">Loading…</div>` : `<div class="empty">Nothing waiting on you.</div>${cleared?foot:""}`;
   const one=(n,kid)=>{ const k=needKey(n);
     return `<div class="ni"${n.tab?` style="cursor:pointer" onclick="setTab('${esc(n.tab)}')"`:n.uid?` style="cursor:pointer" onclick="openPilot('${esc(n.uid)}')"`:""}>
     <i class="dot ${n.dot}"></i><div style="flex:1;min-width:0"><b>${n.t}${needIsNew(n)?`<span class="newtag">new</span>`:""}</b><span>${n.s} · ${ago(n.at)}</span></div>
@@ -784,8 +795,11 @@ function needList(){
     t:`${esc(e.pilot)}'s old logbook would not import`, s:esc(((e.data||{}).reason||"")+((e.data||{}).format?" · "+(e.data||{}).format:""))}));
   (S.events||[]).filter(e=>e.kind==="import_empty"||e.kind==="import_failed").slice(0,40).forEach(e=>out.push({at:e.at, dot:"bad", uid:e.user_id, g:"empty", who:e.pilot,
     t:`${esc(e.pilot)} (${esc(e.airline)}) imported and got nothing`, s:esc(((e.data||{}).parser||"")+((e.data||{}).reason?" · "+(e.data||{}).reason:""))}));
-  /* Signed up and nothing imported after 6 hours: say what they tried, from
-     their own records, so it is clear where they stopped. */
+  /* Signed up, nothing in after 6 hours: from their own events (SQL part 86). It used to look in the
+     last 300 events of everybody, about two days, and said "no sign of trying" of people who had. */
+  if((S.starts||[]).length) startRows().filter(x=>(x.s.k==="stuck"||x.s.k==="never") && Date.now()-Date.parse(x.r.joined)>6*3600000 && Date.now()-Date.parse(x.r.joined)<30*86400000).forEach(({r,s})=>
+    out.push({at:r.joined, dot:s.k==="stuck"?"bad":"warn", uid:r.user_id, g:"noroster", who:r.pilot, t:`${esc(r.pilot)} (${esc(r.airline)}) has no roster yet`, s:esc(s.t+". "+s.next)}));
+  else
   (S.pilots||[]).filter(p=>!+p.months && (Date.now()-new Date(p.joined))>6*3600000 && (Date.now()-new Date(p.joined))<30*86400000).slice(0,60)
     .forEach(p=>{
       const ev=(S.events||[]).filter(e=>e.user_id===p.id), has=k=>ev.some(e=>e.kind===k||(e.kind==="view"&&e.view===k));
@@ -810,6 +824,91 @@ function needList(){
   out.sort((a,b)=>String(b.at).localeCompare(String(a.at)));
   return out;
 }
+/* WHO WAS HERE (24 Dec 2026, owner: "Things i use the most is viewing daily usage activity-active
+   pilots per day. then opening certain pilots"). Click a day on the chart: its people, one click from
+   each of them. Days run on the server's clock (UTC), like the chart. */
+const DID_WORD={roster_import:"imported a roster",import_file:"imported a file",bring_in:"filled the logbook",flight_saved:"saved a flight",logbook_import:"imported an old logbook",compare:"compared rosters",swap_request:"asked for a swap",
+  dinner_open:"planned a dinner",log_map:"route map",log_map_fly:"route map",log_wrap_open:"Wrapped",year_view:"year view",log_totals:"totals",rest_score:"Rest",portal_open:"opened the airline's page",signup:"signed up",import_empty:"import found nothing",
+  ai_read_fail:"reading failed",ai_read_wrong:"reading was wrong",ai_closed:"closed the check screen",error:"error",store_problem:"storage problem",message_read:"read your message",airports_open:"airports",family_code:"family sharing",pdf_export:"logbook PDF",log_story:"their story",roster_pdf:"roster PDF"};
+const DID_BAD=new Set(["import_empty","ai_read_fail","ai_read_wrong","error","store_problem"]);
+function dayPicked(){ const R=trendRows(); return S.day || (R.length?String(R[R.length-1].day).slice(0,10):new Date().toISOString().slice(0,10)); }
+async function dayPick(d){ S.day=d; S.days=S.days||{}; draw(); if(!S.days[d]){ S.days[d]=await tryRpc("admin_cr_day",{p_day:d},[])||[]; if(S.day===d) draw(); } }
+function dayStep(n){ const R=trendRows().map(r=>String(r.day).slice(0,10)), i=R.indexOf(dayPicked())+n; if(R[i]) dayPick(R[i]); }
+function dayHtml(){
+  if(S.chart!=="active" || S.missing.has("admin_cr_day")) return "";
+  const d=dayPicked(), R=trendRows().map(r=>String(r.day).slice(0,10)), i=R.indexOf(d), L=(S.days||{})[d];
+  const name=new Date(d+"T12:00:00Z").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});
+  const hd=`<div class="dayhd"><button class="btn sm" aria-label="The day before" onclick="dayStep(-1)"${i<=0?" disabled":""}>‹</button><b>${esc(name)}</b><button class="btn sm" aria-label="The next day" onclick="dayStep(1)"${i>=R.length-1?" disabled":""}>›</button>
+    <span class="muted">${L?`${num(L.length)} ${L.length===1?"person":"people"}`:"Loading…"}</span></div>`;
+  if(!L) return hd;
+  if(!L.length) return hd+`<div class="empty">Nobody that day.</div>`;
+  return hd+`<div class="scroll daylist" style="max-height:330px">${L.map(p=>{ const did=p.did||{}, ks=Object.keys(did).filter(k=>DID_WORD[k]), seen=new Set();
+      const words=ks.sort((a,b)=>DID_BAD.has(b)-DID_BAD.has(a)).filter(k=>{ const w=DID_WORD[k]; if(seen.has(w)) return false; seen.add(w); return true; }).slice(0,5);
+      return `<button class="dayp" onclick="openPilot('${esc(p.user_id)}')"><span class="who">${esc(p.pilot)}</span><span class="faint">${esc(p.airline)}</span>
+        <span class="did">${words.map(k=>`<i class="${DID_BAD.has(k)?"bad":""}">${esc(DID_WORD[k])}</i>`).join("")||`<i>looked at the roster</i>`}</span><time>${hhmm(p.last_at)}</time></button>`; }).join("")}</div>`;
+}
+/* GETTING THEIR ROSTER IN (24 Dec 2026, owner: "my biggest problem is that people will join, wont be
+   able to upload a and then leave"). One line per person, from their own events: where they stopped, in
+   words, and the next thing to do. k: "in", "again" (in, but the newest try failed), "stuck", "never". */
+function startOf(r){
+  const ev=(Array.isArray(r.ev)?r.ev:[]).slice().sort((a,b)=>String(a.at).localeCompare(String(b.at)));
+  const GOOD=e=>e.kind==="roster_import"||(e.kind==="import_file"&&(e.data||{}).kind!=="backup"), TRY=/^(portal_open|import_file|import_screenshot|import_paste|ai_read_start|roster_import|import_empty|pdf_portal_open|roster_sample_picked)$/;
+  const good=ev.filter(GOOD), lastGood=good.length?good[good.length-1].at:"", d=e=>e.data||{};
+  const steps=ev.filter(e=>e.kind!=="error" && e.kind!=="signup" && e.kind!=="tour_start"), after=steps.filter(e=>e.at>lastGood && !GOOD(e)), z=after[after.length-1], last=k=>after.filter(e=>e.kind===k).pop();
+  const ways=new Set(); ev.forEach(e=>{ if(e.kind==="portal_open"||(e.kind==="roster_import"&&/portal/i.test(String(d(e).source||"")))) ways.add("page"); if(e.kind==="roster_import"&&/pdf/i.test(String(d(e).source||""))) ways.add("pdf"); if(e.kind==="import_screenshot"||(e.kind==="ai_read_start"&&d(e).kind!=="pdf")) ways.add("picture"); if((e.kind==="ai_read_start"&&d(e).kind==="pdf")||e.kind==="pdf_portal_open"||(e.kind==="import_empty"&&d(e).source==="pdf")) ways.add("pdf"); if(e.kind==="import_file"&&d(e).kind!=="ai") ways.add("file"); });
+  const mins=good.length&&r.joined ? Math.max(0,Math.round((Date.parse(good[0].at)-Date.parse(r.joined))/60000)) : null;
+  // versions before R240 threw the file away when a reading went wrong
+  const kept=+r.files>0, FILE=kept?"Read their file yourself and write to them":"Their file was not kept. Ask for it by email, then read it here";
+  const words=()=>{
+    const w=last("ai_read_wrong"), c=last("ai_closed"), f=last("ai_read_fail"), o=last("ai_read_ok"), st=last("ai_read_start"), em=last("import_empty"), po=last("portal_open"), pc=last("portal_closed");
+    const WR={times:"the times",missing:"missing flights",days:"the days",codes:"the duty codes",other:"something else"};
+    if(st && (!f||f.at<st.at) && (!o||o.at<st.at) && (!c||c.at<st.at)) return w&&w.at<=st.at ? ["Said "+(WR[d(w).what]||"the reading")+" were wrong. The second look never came back",FILE] : ["Left while their roster was being read","Ask them to try once more, or for the file"];
+    if(f && (!o||f.at>o.at)) return ["Their file could not be read: "+(d(f).why||"no reason"), /network|connection|load failed/i.test(d(f).why||"")?"Their connection dropped. A short message is enough":FILE];
+    if(c && (!o||c.at>=o.at)) return [`Read, ${num(d(c).days)} days, but they closed the check screen`, "Compare the file with the reading: something looked wrong to them"];
+    if(w && (!o||w.at>=o.at)) return ["Said "+(WR[d(w).what]||"the reading")+" were wrong and stopped",FILE];
+    if(o) return [`Read, ${num(d(o).days)} days, and they left at the check screen`, kept?"Compare the file with the reading":FILE];
+    if(em) return ["Import found nothing: "+(d(em).reason||d(em).had||"no reason"), "Ask for a screenshot or the file"];
+    if(pc && (!po||pc.at>=po.at)) return [d(pc).err ? `Their airline's page did not open (${d(pc).err})` : d(pc).tried ? "Pressed Import on the airline's page and nothing came in" : `Closed the airline's page after ${num(d(pc).secs)} s without importing`, d(pc).err?"Check the web address for their airline":"Ask what they saw on the page"];
+    if(po) return ["Opened their airline's page and nothing came in","Ask what they saw, or for a screenshot"];
+    if(last("roster_sample_picked")||last("airline_request")) return ["Sent us a sample","Answer it under Requests"];
+    if(last("roster_source")){ const k=d(last("roster_source")).src; return ["Said their roster comes as "+(SRC_SAID[k]||k||"something else"), (SRC_ASK[k]||"Ask for one month").replace(/^./,x=>x.toUpperCase())]; }
+    if(last("view")) return ["Opened Import and chose nothing","Ask how their roster reaches them"];
+    return ["Signed up and never opened Import","Ask how their roster reaches them"]; };
+  const has=+r.months>0||good.length>0, FAIL=/^(import_empty|ai_read_fail|ai_read_wrong|ai_closed)$/;
+  if(has && !(z && after.some(e=>FAIL.test(e.kind)))) return {k:"in", t:good.length?(mins!=null&&mins<60*24?`Roster in ${mins<1?"within a minute":"after "+(mins<60?mins+" min":Math.round(mins/60)+" h")}`:"Roster in"):"Roster in", next:"", ways:[...ways], mins, at:z?z.at:lastGood};
+  const [t,next]=words(); return {k:has?"again":(steps.some(e=>TRY.test(e.kind))?"stuck":"never"), t:has?"Has a roster, but the newest try failed. "+t:t, next, ways:[...ways], mins, at:z?z.at:r.last_at};
+}
+const startRows=()=>(S.starts||[]).map(r=>({r, s:startOf(r)}));
+const WAY_WORD={page:"airline page",picture:"picture",pdf:"PDF",file:"calendar or file"};
+function startsHtml(){
+  if(S.missing.has("admin_cr_starts")) return `<div class="empty">Run SQL part 86 to see this.</div>`;
+  const A=startRows(); if(!A.length) return `<div class="empty">Nobody new.</div>`;
+  const J=A.filter(x=>Date.now()-Date.parse(x.r.joined)<45*86400000), inn=J.filter(x=>x.s.k==="in"||x.s.k==="again"), quick=inn.map(x=>x.s.mins).filter(m=>m!=null).sort((a,b)=>a-b), med=quick.length?quick[Math.floor(quick.length/2)]:null;
+  const ways=Object.keys(WAY_WORD).map(w=>{ const u=J.filter(x=>x.s.ways.includes(w)); return u.length?`<span><b>${num(u.filter(x=>x.s.k==="in"||x.s.k==="again").length)} of ${num(u.length)}</b> ${WAY_WORD[w]}</span>`:""; }).join("");
+  const rank={stuck:0,again:1,never:2,in:3}, show=A.filter(x=>x.s.k!=="in").sort((a,b)=>rank[a.s.k]-rank[b.s.k]||String(b.s.at).localeCompare(String(a.s.at))), fine=A.length-show.length;
+  return `<div class="stsum"><span class="big"><b>${num(inn.length)} of ${num(J.length)}</b> who joined have a roster in${med!=null?`, half of them within ${med<1?"a minute":med<60?med+" min":Math.round(med/60)+" h"}`:""}</span>${ways}</div>
+    ${show.length?`<div class="stl">${show.map(({r,s})=>{ const quiet=Date.now()-Date.parse(r.last_at||0)>3*86400000;
+      return `<div class="str"><i class="dot ${s.k==="again"?"warn":"bad"}"></i><div class="stx"><b><a href="#" onclick="event.preventDefault();openPilot('${esc(r.user_id)}')">${esc(r.pilot)}</a> <span class="faint">${esc(r.airline)} · joined ${ago(r.joined)} · last here ${ago(r.last_at)}</span></b>
+        <span>${esc(s.t)}.</span>${s.next?`<em>${esc(s.next)}.${quiet&&s.k!=="again"?" They have been away for days, so an email reaches them; a message in the app won't.":""}</em>`:""}</div>
+        <div class="stb">${+r.files?`<button class="btn sm primary" onclick="openPilot('${esc(r.user_id)}')">Their file${+r.files>1?"s ("+num(r.files)+")":""}</button>`:""}<button class="btn sm" onclick="copyCase('${esc(r.user_id)}',this)" title="Everything needed to find the fault, without the name or email">Copy for Claude</button></div></div>`; }).join("")}</div>`:`<div class="empty">Nobody is stuck.</div>`}
+    ${fine?`<div class="faint" style="font-size:12.5px;margin-top:10px">${num(fine)} more came through without trouble.</div>`:""}`;
+}
+/* The case, ready to paste to Claude: what happened, in order. No name, no email, no staff number. */
+function caseText(id){
+  const r=(S.starts||[]).find(x=>x.user_id===id); if(!r) return ""; const s=startOf(r);
+  return [`RosterView: pilot ${String(id).slice(0,8)} at ${r.airline} is ${s.k==="in"?"fine":"stuck"}.`, s.t+".", `Joined ${String(r.joined).slice(0,16)}, last here ${String(r.last_at||"").slice(0,16)} (UTC). Roster months: ${num(r.months)}. Files kept: ${num(r.files)}.`, "",
+    ...(r.ev||[]).slice(-30).map(e=>`${String(e.at).slice(5,16).replace("T"," ")} ${e.tag||""} ${e.kind} ${JSON.stringify(e.data||{}).slice(0,220)}`), "", "Find out why it did not go in, fix it for the next pilot, and tell me what to write to this one."].join("\n");
+}
+async function copyCase(id, b){ try{ await navigator.clipboard.writeText(caseText(id)); if(b){ b.textContent="Copied"; setTimeout(()=>{ b.textContent="Copy for Claude"; },1600); } }catch(e){ alert(caseText(id)); } }
+function failGroups(){
+  const by={}; (S.starts||[]).forEach(r=>(r.ev||[]).forEach(e=>{ const d=e.data||{};
+    const t=e.kind==="import_empty"?"Nothing found"+(d.source?" in a "+String(d.source).replace("pdf","PDF"):"")+": "+(d.reason||d.had||"no reason"):e.kind==="ai_read_fail"?"AI reading failed: "+(d.why||"no reason"):e.kind==="ai_read_wrong"?"Pilot said the AI reading was wrong: "+(d.what||"?")
+      :e.kind==="ai_closed"?"Closed the check screen after an AI reading":e.kind==="portal_closed"&&d.err?"The airline's page did not open: "+d.err:e.kind==="portal_closed"&&d.tried&&!d.imported?"Pressed Import on the airline's page, nothing came in":""; if(!t) return;
+    const g=by[t]||(by[t]={t, n:0, who:new Map(), air:new Set(), tag:"", at:""}); g.n++; g.who.set(r.user_id,r.pilot); g.air.add(r.airline); if(tagNum(e.tag)>tagNum(g.tag)) g.tag=e.tag; if(String(e.at)>g.at) g.at=String(e.at); }));
+  return Object.values(by).sort((a,b)=>b.who.size-a.who.size||b.n-a.n||b.at.localeCompare(a.at));
+}
+function failsHtml(){ const G=failGroups(); if(!G.length) return `<div class="empty">No failed imports${S.missing.has("admin_cr_starts")?" to show. Run SQL part 86.":"."}</div>`;
+  return `<div class="scroll whyt" style="max-height:360px"><table><thead><tr><th>What happened</th><th class="num">People</th><th class="num">Times</th><th>Airlines</th><th>Newest version it happened on</th><th class="num">Last</th></tr></thead><tbody>${G.map(g=>`<tr><td><b>${esc(g.t)}</b><br><span class="faint">${[...g.who].slice(0,4).map(([id,n])=>`<a href="#" onclick="event.preventDefault();openPilot('${esc(id)}')">${esc(n)}</a>`).join(", ")}</span></td><td class="num">${num(g.who.size)}</td><td class="num">${num(g.n)}</td><td>${esc([...g.air].join(", "))}</td><td>${esc(vlabel(g.tag))}</td><td class="num muted">${ago(g.at)}</td></tr>`).join("")}</tbody></table></div>`; }
 /* NEW THIS WEEK (12 Dec 2026): each newcomer once, with where they got to and
    whether you wrote to them (the welcome email, from this computer). */
 function newWeekHtml(){
@@ -1102,6 +1201,11 @@ function evDetail(kind,d){
   else if(kind==="codes_named") b.push((d.codes?String(d.codes):num(d.n)+" code"+(+d.n===1?"":"s"))+" — names you set, now on their days");
   else if(kind==="code_named") b.push([d.code, d.label?"“"+d.label+"”":"", d.locked?"asked to change a locked code":""].filter(Boolean).join(" · ")+" — see Codes pilots named");
   else if(kind==="portal_open") b.push((d.airline||"no airline")+(d.ready?"":" · not readable yet"));
+  else if(kind==="portal_closed") b.push(num(d.secs)+" s · "+(d.imported?"a month came in":d.err?"the page did not open: "+d.err:d.tried?"Import pressed, nothing came in":"nothing imported"));
+  else if(kind==="ai_closed") b.push(num(d.days)+" days had been read"+(d.asked?" · "+num(d.asked)+" codes asked about":""));
+  else if(kind==="ai_read_wrong") b.push(String(d.what||""));
+  else if(kind==="ai_read_fail") b.push(String(d.why||""));
+  else if(kind==="ai_read_ok") b.push(num(d.days)+" days");
   else if(kind==="duty_added") b.push(String(d.type||""));
   else if(kind==="import_empty") b.push([d.source, d.had, d.reason].filter(Boolean).join(" · "));
   // the automatic reader, at an airline with no reader of its own: did the pilot take it?
@@ -2021,7 +2125,7 @@ async function setPilotLogbook(id, on){
 /* Which SQL part makes each missing piece (Alen, 14 Dec 2026: the banner said part
    57 for everything while the missing function was part 66's). Made from
    rosterview-app/sql: the newest part that defines each function. */
-const SQL_PART_OF={"admin_ai_files": 84, "admin_ai_file": 84, "admin_airline_request_set": 37, "admin_airline_requests": 37, "admin_airlines": 18, "admin_cr_mail": 81, "admin_cr_mail_set": 81, "admin_cr_mail_test": 81, "admin_cr_logfiles": 80, "admin_cr_logfile_send": 80, "admin_cr_logfile_auto": 80, "admin_auto_list": 49, "admin_auto_set": 49, "admin_code_delete": 39, "admin_code_set": 39, "admin_code_suggestion_set": 43, "admin_code_suggestions": 43, "admin_codes_seen": 46, "admin_cr_codes": 39, "admin_cr_daily": 58, "admin_cr_departed": 51, "admin_cr_errors": 58, "admin_cr_events": 58, "admin_cr_family": 58, "admin_cr_funnel": 58, "admin_cr_imports": 39, "admin_cr_logbooks": 58, "admin_cr_online": 58, "admin_cr_pilot": 38, "admin_cr_pilots": 38, "admin_cr_screens": 58, "admin_cr_slow": 58, "admin_cr_summary": 58, "admin_delete_pilot": 51, "admin_founders": 65, "admin_hotel_decide": 46, "admin_hotel_delete": 46, "admin_hotels": 46, "admin_logbook_deliver": 64, "admin_logbook_deliveries": 64, "admin_logbook_help": 40, "admin_logbook_help_set": 40, "admin_logbook_turned_on": 66, "admin_logbook_summary": 67, "admin_message_delete": 48, "admin_message_send": 48, "admin_messages_list": 49, "admin_pages_for": 23, "admin_pilot_flag_set": 63, "admin_pilot_flags": 42, "admin_profile_gaps": 50, "admin_profile_nudge": 50, "admin_report": 25, "admin_roster": 23, "admin_set_airline": 27, "hotel_share": 46, "is_admin": 18};
+const SQL_PART_OF={"admin_cr_day": 86, "admin_cr_starts": 86, "admin_ai_files": 84, "admin_ai_file": 84, "admin_airline_request_set": 37, "admin_airline_requests": 37, "admin_airlines": 18, "admin_cr_mail": 81, "admin_cr_mail_set": 81, "admin_cr_mail_test": 81, "admin_cr_logfiles": 80, "admin_cr_logfile_send": 80, "admin_cr_logfile_auto": 80, "admin_auto_list": 49, "admin_auto_set": 49, "admin_code_delete": 39, "admin_code_set": 39, "admin_code_suggestion_set": 43, "admin_code_suggestions": 43, "admin_codes_seen": 46, "admin_cr_codes": 39, "admin_cr_daily": 58, "admin_cr_departed": 51, "admin_cr_errors": 58, "admin_cr_events": 58, "admin_cr_family": 58, "admin_cr_funnel": 58, "admin_cr_imports": 39, "admin_cr_logbooks": 58, "admin_cr_online": 58, "admin_cr_pilot": 38, "admin_cr_pilots": 38, "admin_cr_screens": 58, "admin_cr_slow": 58, "admin_cr_summary": 58, "admin_delete_pilot": 51, "admin_founders": 65, "admin_hotel_decide": 46, "admin_hotel_delete": 46, "admin_hotels": 46, "admin_logbook_deliver": 64, "admin_logbook_deliveries": 64, "admin_logbook_help": 40, "admin_logbook_help_set": 40, "admin_logbook_turned_on": 66, "admin_logbook_summary": 67, "admin_message_delete": 48, "admin_message_send": 48, "admin_messages_list": 49, "admin_pages_for": 23, "admin_pilot_flag_set": 63, "admin_pilot_flags": 42, "admin_profile_gaps": 50, "admin_profile_nudge": 50, "admin_report": 25, "admin_roster": 23, "admin_set_airline": 27, "hotel_share": 46, "is_admin": 18};
 function sqlPartsNeeded(){
   const miss=[...(S.missing||[])], parts=[...new Set(miss.map(f=>SQL_PART_OF[f]).filter(Boolean))].sort((a,b)=>a-b);
   const other=miss.filter(f=>!SQL_PART_OF[f]);
@@ -2138,6 +2242,14 @@ function departedHtml(){
    with the counts, any code it could not name, and the page their airline drew
    one click away. */
 function pilotMonth(d){ const P=S.pilot; if(!P||!P.months) return; P.mi=Math.max(0, Math.min(P.months.length-1, (P.mi||0)+d)); drawSide(); }
+function keptFilesHtml(P, all){
+  if(P.aif===undefined) loadAiFiles(P);
+  const L=(P.aif||[]).filter(f=>all||f.why); if(!L.length) return "";
+  return `<div class="kept"><b>${all?"Files they tried to bring in":"Files that did not go in"}</b><span class="faint">Kept 30 days, only you see them</span>${L.map(f=>{ const x=(P.aiData||{})[f.id];
+    return `<div class="keptf"><div class="row-form"><span style="flex:1;min-width:0">${esc(f.mime==="application/pdf"?"PDF":"Picture")}${f.name?" "+esc(f.name):""} · ${ago(f.at)}${f.why?` · <b class="bad">${esc(f.why)}</b>`:""}</span>
+      ${x&&x.url?`<a class="btn sm" href="${esc(x.url)}" target="_blank" rel="noopener">Open large</a>`:`<button class="btn sm primary" onclick="loadAiFile(S.pilot,S.pilot.aif.find(f=>f.id===${+f.id}))">${x&&x.loading?"Loading…":"Show"}</button>`}</div>
+      ${x&&x.err?`<div class="empty">${esc(x.err)}</div>`:x&&x.url?(/^image/.test(x.mime)?`<img src="${esc(x.url)}" alt="The file they tried to bring in">`:`<iframe title="The file they tried to bring in" src="${esc(x.url)}"></iframe>`):""}</div>`; }).join("")}</div>`;
+}
 function rosterBlockHtml(P){
   const months=P.months||[];
   if(!months.length){
@@ -2155,7 +2267,7 @@ function rosterBlockHtml(P){
       tried.length?`<br><span style="font-size:12.5px">So far they ${esc(tried.join(", "))}. The timeline below has the detail.</span>`:""}</div>
       <div class="row-form" style="margin-bottom:4px"><button class="btn sm primary" onclick="askInApp()">Ask for a screenshot in the app</button>
         ${i.email?`<button class="btn sm" onclick="openMail()">By email instead</button>`:""}</div>
-      <div class="faint" style="font-size:12px;margin-bottom:14px">${seen?`Last opened the app ${ago(seen)}. `:""}${quiet?"They only see a message if they open it again, so one email is the surer way.":"They see it the next time they open it. The message is written for you; nothing goes until you press Send."}</div>`;
+      <div class="faint" style="font-size:12px;margin-bottom:14px">${seen?`Last opened the app ${ago(seen)}. `:""}${quiet?"They only see a message if they open it again, so one email is the surer way.":"They see it the next time they open it. The message is written for you; nothing goes until you press Send."}</div>${keptFilesHtml(P, true)}`;
   }
   const mo=months[P.mi||0], duties=Array.isArray(mo.data)?mo.data:[];
   /* EVERY CODE THE APP HAD NO NAME FOR, across all their months, at the top
@@ -2183,7 +2295,16 @@ function rosterBlockHtml(P){
     const txt=e ? (e.type==="flight" ? (e.to||e.no||"") : (e.code||"")) : "";
     return `<div class="rc${e?"":" blank"}" style="${e?`background:${TYPE_COLOR[t]||"var(--fill)"};color:${t==="unknown"||!TYPE_COLOR[t]?"var(--ink)":"#fff"}`:""}" title="${esc(it.map(x=>(x.code||x.no||x.type)+(x.label?" · "+x.label:"")).join(" / "))}">
       <i>${d}</i><b>${esc(String(txt).slice(0,5))}</b></div>`; };
-  const D=daysListHtml(duties.filter(e=>String(e.date||"").slice(0,7)===mo.month), mo.month, (P.info||{}).airline);
+  /* THE APP'S OWN MONTH (24 Dec 2026: "Some days stay white with yellow around. i want to be exactly as
+     in the app"). Landing days and layovers have nothing dated on them, so the boxes here stayed white.
+     month-app.js is the app's drawing code itself (make-month.sh). Every month goes in: a trip can begin
+     in the one before. A code named since the import is coloured as the app would now. */
+  const air=(P.info||{}).airline, all=[].concat(...months.map(x=>Array.isArray(x.data)?x.data:[])).map(e=>{
+    if(!e || e.type!=="unknown" || !e.code) return e; const nm=(S.named||[]).find(n=>n.type && String(n.airline).toUpperCase()===String(air||"").toUpperCase() && String(n.code).toUpperCase()===String(e.code).toUpperCase());
+    return nm ? {...e, type:nm.type} : e; });
+  let grid=""; try{ if(window.RVMonth) grid=`<div class="rvm">${RVMonth.html(all, mo.month, air)}</div>`; }catch(e){ console.error(e); }
+  if(!grid) grid=`<div class="rcal">${["M","T","W","T","F","S","S"].map(x=>`<span class="rh">${x}</span>`).join("")}${"<span></span>".repeat(first)}${[...Array(days)].map((_,i)=>cell(i+1)).join("")}</div>`;
+  const D=daysListHtml(all.filter(e=>e && (String(e.date||"").slice(0,7)===mo.month || (e.arrdate||"").slice(0,7)===mo.month)), mo.month, (P.info||{}).airline);
   const leftAi = !af ? "" : !afd || afd.loading ? `<div class="empty">Loading the file…</div>` : afd.err ? `<div class="empty">${esc(afd.err)}</div>`
     : /^image\//.test(afd.mime) ? `<img src="${esc(afd.url)}" alt="The file the AI read">` : `<iframe title="The file the AI read" src="${esc(afd.url)}"></iframe>`;
   const left = af ? leftAi : !page ? `<div class="empty">No page kept for this month.<br><span style="font-size:12.5px">Imported another way (pasted, a file or by hand), or before pages were kept.</span></div>`
@@ -2192,7 +2313,7 @@ function rosterBlockHtml(P){
     : rep.image ? `<img src="${esc(rep.image)}" alt="The roster page as their airline showed it">`
     : rep.snapshot ? `<iframe sandbox="" title="The roster page as captured" srcdoc="${esc(rep.snapshot)}"></iframe>`
     : `<div class="empty">No page in this import.</div>`;
-  return `${unkStrip}<div class="rhd"><h2>Roster</h2>
+  return `${unkStrip}${keptFilesHtml(P, false)}<div class="rhd"><h2>Roster</h2>
       <button class="btn sm" onclick="pilotMonth(1)"${(P.mi||0)>=months.length-1?" disabled":""}>‹ Older</button>
       <b class="rmo">${esc(new Date(y, m-1, 1).toLocaleDateString(undefined,{month:"long", year:"numeric"}))}</b>
       <button class="btn sm" onclick="pilotMonth(-1)"${(P.mi||0)<=0?" disabled":""}>Newer ›</button>
@@ -2206,8 +2327,8 @@ function rosterBlockHtml(P){
         : `<div class="cmpt">Their airline's page${page&&page.at?` <span class="faint">· captured ${ago(page.at)}</span>`:""}
           ${page?`<button class="btn sm" onclick="openImport(${+page.id},'${esc(P.id)}','${esc(mo.month)}')">Open large</button>`:""}</div>
         ${pageWarn(page, rep, mo, duties)}`}<div class="cmpb">${left}</div></div>
-      <div class="cmpc"><div class="cmpt">What RosterView imported</div>
-        <div class="cmpb"><div class="rcal">${["M","T","W","T","F","S","S"].map(x=>`<span class="rh">${x}</span>`).join("")}${"<span></span>".repeat(first)}${[...Array(days)].map((_,i)=>cell(i+1)).join("")}</div>
+      <div class="cmpc"><div class="cmpt">What RosterView imported <span class="faint">· the month as their phone draws it</span></div>
+        <div class="cmpb">${grid}
           <div style="margin-top:12px">${D.html}</div></div></div>
     </div>`;
 }
@@ -2559,10 +2680,10 @@ function drawSide(){
       <div class="row-form" style="margin:10px 0 4px"><button class="btn sm primary" onclick="openMail()">✉︎ Welcome email</button>
         <button class="btn sm" onclick="pickDeliver(null,'${esc(P.id)}')" title="Their app adds it the next time it opens">Put a logbook in…</button> ${dlvLine(P.id)}
         <button class="btn sm${(P.flags||{}).founder?" primary":""}" onclick="toggleFounder('${esc(P.id)}')" title="Free for life once Pro exists">${(P.flags||{}).founder?"★ Founder pilot · free for life":"☆ Make founder"}</button>
-        <span class="faint" style="font-size:12px">${(m=>m?`Copied for them ${ago(m.at)}`:(i.email?"Asks how you can help, shows what's coming in 1.0.6":"No email on this account"))(mailSent(P.id))}</span></div>${crewLineHtml(P.id)}`);
+        <span class="faint" style="font-size:12px">${(m=>m?`Copied for them ${ago(m.at)}`:(i.email?"Asks how you can help":"No email on this account"))(mailSent(P.id))}</span></div>${crewLineHtml(P.id)}`);
   const mo=(P.months||[])[P.mi||0], pg=mo&&pageFor(P,mo.month), rp=pg&&(P.rep||{})[pg.id];
   const key=[P.id, P.mi||0, (P.months||[]).length, mo?mo.updated_at||"":"", pg?pg.id:"", rp?(rp.loading?"l":rp.err?"e":"y"):"n", (P.events||[]).length,
-    P.aif==null?"-":P.aif.map(f=>f.id).join(","), Object.keys(P.aiData||{}).map(k=>k+":"+(P.aiData[k].url?"y":P.aiData[k].err?"e":"l")).join(","),
+    P.aif==null?"-":P.aif.map(f=>f.id+(f.why||"")).join(","), Object.keys(P.aiData||{}).map(k=>k+":"+(P.aiData[k].url?"y":P.aiData[k].err?"e":"l")).join(","),
     mo&&Array.isArray(mo.data)?mo.data.filter(e=>e&&e.src==="ai").length:0].join("|");
   const r=$("#pRoster");
   if(r && r.dataset.key!==key){ r.innerHTML=rosterBlockHtml(P); r.dataset.key=key; }
@@ -2678,6 +2799,7 @@ function wireChart(){
       tip.innerHTML=`${dshort(String(r.day).slice(0,10))} · <b>${num(trendVals(rows,key)[i])}</b> ${({active:"active pilots",total:"pilots in total",totalcc:"cabin crew in total",signups:"sign-ups",errors:"errors",imports:"roster imports"})[key]}${key==="active"?(()=>{ const sh=activeShare(rows)[i]; return ` · <b>${sh.pct}%</b> of ${num(sh.of)}`; })():""}`;
       tip.style.display="block"; tip.style.left=ev.clientX+"px"; tip.style.top=ev.clientY+"px";
       xh.style.display=""; const x=L+bw*i+bw/2; xh.setAttribute("x1",x); xh.setAttribute("x2",x); });
+    if(key==="active"){ h.style.cursor="pointer"; h.addEventListener("click",()=>dayPick(String(rows[+h.dataset.i].day).slice(0,10))); }
     h.addEventListener("mouseleave",()=>{ tip.style.display="none"; xh.style.display="none"; });
   });
 }
@@ -2712,7 +2834,7 @@ if(/[?&]theme=(dark|light)/.test(location.search)) document.documentElement.setA
    anything in it. Nobody here is real.
    ========================================================================= */
 let DEMO_PILOT=()=>({}), DEMO_REPORT=()=>null;
-let DEMO_AI_FILES={}, DEMO_AI_DATA="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+let DEMO_AI_FILES={p8:[{id:8001,at:new Date(Date.now()-4*86400000).toISOString(),read_id:1,first_day:"2026-12-01",last_day:"2026-12-31",mime:"image/png",name:"roster.png",bytes:90,why:"said it was wrong: the duty codes"}]}, DEMO_AI_DATA="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 function demoData(){
   let seed=7; const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647);
   const now=Date.now(), min=60000, day=86400000;
@@ -2725,6 +2847,13 @@ function demoData(){
     app_tag:i<7?"R167":"R166", months:i===8||i===11?0:1+(i%4), log_entries:i===0?912:(i===3?140:(i===5?36:null)), errors_7d:i===3?2:(i===8?1:0)}));
   S.logbooks=[0,3,5].map(i=>{ const p=S.pilots[i]; return {id:p.id,pilot:p.pilot,airline:p.airline,rank:p.rank,app_tag:"R193",last_seen:p.last_seen,entries:p.log_entries,minutes:p.log_entries*415,backed_up:new Date(now-i*day-3600000).toISOString(),imports:i===3?2:1,last_import:new Date(now-30*day).toISOString(),import_format:["CrewLounge","","","mccPILOTLOG","","A spreadsheet"][i],import_rows:p.log_entries+4,import_added:p.log_entries,failed:0,last_failed:null,fail_reason:null,saved_30d:i===5?0:9,opened_30d:i===5?0:22,last_opened:new Date(now-(i===5?40:1)*day).toISOString(),setup_at:null,switched_on:i===3?true:null}; })
     .concat([{id:"p9",pilot:"Tom Brown",airline:"AJX",rank:"Second Officer",app_tag:"R193",entries:null,minutes:null,backed_up:null,imports:0,failed:2,last_failed:new Date(now-day).toISOString(),fail_reason:"no date column",saved_30d:0,opened_30d:3,last_opened:new Date(now-day).toISOString(),setup_at:null,switched_on:true}]);
+  { const T=m=>new Date(now-m*min).toISOString(), E=(m,kind,data,tag)=>({at:T(m),kind,data:data||{},tag:tag||"R240"}), D1=1440;
+    const mk=(i,joined,ev,o)=>({user_id:"p"+i, pilot:names[i][0], airline:names[i][1], rank:names[i][2], joined:T(joined), last_at:ev.length?ev[ev.length-1].at:T(joined), months:0, files:0, ev, ...o});
+    S.starts=[mk(8,4*D1,[E(4*D1,"signup"),E(4*D1-1,"view"),E(4*D1-2,"ai_read_start",{kind:"image"}),E(4*D1-3,"ai_read_ok",{days:31}),E(4*D1-4,"ai_read_wrong",{what:"codes"}),E(4*D1-5,"ai_read_start",{kind:"image",careful:"codes"})],{files:1}),
+      mk(11,13*D1,[E(13*D1,"signup")]), mk(3,20*D1,[E(20*D1,"signup"),E(20*D1-3,"import_file",{kind:"calendar",n:60}),E(2*D1,"import_empty",{source:"pdf",reason:"a PDF can't be read"},"R191")],{months:2}),
+      mk(12,2*D1,[E(2*D1,"signup"),E(2*D1-1,"portal_open"),E(2*D1-2,"portal_closed",{secs:38,err:"http 503"})])]
+      .concat([1,2,5,7,9,10].map((i,n)=>mk(i,(3+n*5)*D1,[E((3+n*5)*D1,"signup"),E((3+n*5)*D1-1,"portal_open"),E((3+n*5)*D1-2-n,"roster_import",{duties:31})],{months:1})));
+    S.days=new Proxy({}, {get:(t,d)=>typeof d==="string"&&/^\d{4}-/.test(d)?names.slice(0,4+(+d.slice(8)%8)).map((x,i)=>({user_id:"p"+i,pilot:x[0],airline:x[1],rank:x[2],last_at:T(i*47+3),opens:2,did:[{roster_import:1,flights_sent:1},{compare:2},{},{import_empty:1},{year_view:1,log_map:2},{bring_in:1},{swap_request:1}][i%7]||{}})):undefined, set:()=>true}); }
   S.crewChk=S.crewChk||[{user_id:"p7",airline:"AJX",state:"wait",how:null,at:null,flights:9,known:2,same_day:0,page:false,colleagues:5},{user_id:"p11",airline:"Example Air",state:"wait",how:null,at:null,flights:6,known:0,same_day:0,page:true,colleagues:0},
     {user_id:"p8",airline:"Example Airways",state:"import",how:null,at:null,flights:0,known:0,same_day:0,page:false,colleagues:0},{user_id:"p5",airline:"AJX",state:"ok",how:"flights",at:new Date(now-2*day).toISOString(),flights:14,known:14,same_day:3,page:true,colleagues:5}];
   S.logChk=S.logChk||[{user_id:"p3",entry_id:"a",kind:"page",told_at:null,entry:{date:"2026-11-08",no:"ND890",from:"SYD",to:"FRA",out:"01:51",in:"11:51",block:600},page:{date:"2026-11-08",out:"02:01",in:"11:47"}},
