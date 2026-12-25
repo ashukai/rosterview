@@ -1,7 +1,7 @@
 {
- "made": "2026-12-25T18:24:53.723Z",
- "app": "52575120c3b4",
- "tag": "R243",
+ "made": "2026-12-25T20:49:41.858Z",
+ "app": "befffc8878cf",
+ "tag": "R244",
  "w": 393,
  "h": 852,
  "frames": [
@@ -410,6 +410,38 @@
    "chapter": "Look around first",
    "title": "Ready: create the account",
    "note": "From the sample straight to sign-up.",
+   "press": "",
+   "tap": null
+  },
+  {
+   "img": "frames/35.jpg",
+   "chapter": "New airline",
+   "title": "Sign-up: an airline we don’t have",
+   "note": "From R244.",
+   "press": "",
+   "tap": null
+  },
+  {
+   "img": "frames/36.jpg",
+   "chapter": "New airline",
+   "title": "Where do you see your roster?",
+   "note": "Crew app, website, PDF or calendar: each row leads to its own way in.",
+   "press": "",
+   "tap": null
+  },
+  {
+   "img": "frames/37.jpg",
+   "chapter": "New airline",
+   "title": "The AI reads the page",
+   "note": "With a countdown. The pilot can leave the app; the reading goes on.",
+   "press": "",
+   "tap": null
+  },
+  {
+   "img": "frames/38.jpg",
+   "chapter": "New airline",
+   "title": "No airline yet",
+   "note": "A student or a pilot between jobs starts with the logbook.",
    "press": "",
    "tap": null
   }
